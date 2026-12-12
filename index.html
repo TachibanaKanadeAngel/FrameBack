@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="用一台虚构相机，收藏两个时刻。FrameBack 是一个在浏览器本地运行的双画面影像拼贴工具。">
+  <title>FrameBack · 双景照相馆</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' fill='%23202524' rx='9'/%3E%3Cpath d='M9 27V10H27M9 19H18' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Ccircle cx='24' cy='23' r='5' fill='%23ff6238'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app/studio.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 16V3m-5 8 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2"/></symbol>
+    <symbol id="palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-3 2-2a4.25 4.25 0 0 1 6 6l-3 3m-5 5-2 2a4.25 4.25 0 0 1-6-6l3-3"/></symbol>
+    <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M4 15v5h5"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4m-4 4v2"/></symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="currentColor"/><path d="M9 27V10H27M9 19H18" fill="none" stroke="var(--paper)" stroke-width="4"/><circle cx="24" cy="23" r="5" fill="#ff6238"/></svg>
+      FrameBack
+    </div>
+    <span class="subtitle">双景照相馆</span>
+    <div class="spacer"></div>
+    <button id="past" class="icon" title="撤销 (Ctrl / ⌘ Z)" aria-label="撤销" disabled><svg><use href="#undo"/></svg></button>
+    <button id="future" class="icon" title="重做" aria-label="重做" disabled><svg class="flip"><use href="#undo"/></svg></button>
+    <button id="theme" class="icon" aria-label="切换主题" title="切换主题"><svg><use href="#palette"/></svg></button>
+    <button class="primary" id="export" disabled><svg><use href="#arrow"/></svg>导出作品</button>
+  </header>
+  <main>
+    <aside aria-label="创作设置">
+      <section>
+        <div class="heading"><h2>选取照片</h2><button id="demo" class="text">恢复样片</button></div>
+        <div class="inputs">
+          <button id="choose-lcd" class="slot"><img id="thumb-lcd" alt=""><span>屏中照 <svg><use href="#plus"/></svg></span></button>
+          <button id="exchange" class="icon" title="交换照片" aria-label="交换照片"><svg><use href="#swap"/></svg></button>
+          <button id="choose-main" class="slot"><img id="thumb-main" alt=""><span>主照片 <svg><use href="#plus"/></svg></span></button>
+        </div>
+        <label class="row switch">两处使用同一张照片<input type="checkbox" id="same"></label>
+        <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" id="file">
+      </section>
+      <section>
+        <div class="heading"><h2>画面编排</h2><select id="ratio" aria-label="作品比例" data-field="ratio">
+          <option value="0">自动比例</option><option value="1">1 ∶ 1</option><option value="0.8">4 ∶ 5</option><option value="0.75">3 ∶ 4</option><option value="0.5625">9 ∶ 16</option><option value="1.5">3 ∶ 2</option><option value="1.7777777777777777">16 ∶ 9</option>
+        </select></div>
+        <div class="choices arrangements" data-for="layout" role="group" aria-label="排版">
+          <button data-value="stack"><i></i>上下</button>
+          <button data-value="side"><i></i>左右</button>
+          <button data-value="float"><i></i>叠放</button>
+        </div>
+        <label class="row" id="split-row">分割位置<input type="range" min="30" max="70" data-field="split" data-unit="100"><output></output></label>
+        <div class="row">机身姿态<div class="choices" data-for="rotate" role="group" aria-label="机身姿态"><button data-value="auto">自动</button><button data-value="flat">横持</button><button data-value="vertical">竖持</button></div></div>
+      </section>
+      <section>
+        <div class="heading"><h2>局部调整</h2><button class="text" id="recenter">当前层复位</button></div>
+        <div class="choices" id="target" data-for="target" role="group" aria-label="调整对象"><button data-value="lcd">屏中照</button><button data-value="body">机身</button><button data-value="main">主照片</button></div>
+        <label class="row">缩放<input aria-label="当前层缩放" type="range" id="zoom" min="100" max="400"><output></output></label>
+        <label class="row">水平<input type="range" id="offsetX" min="-100" max="100"><output></output></label>
+        <label class="row">垂直<input type="range" id="offsetY" min="-100" max="100"><output></output></label>
+        <label class="row">屏中照片<select data-field="fit"><option value="auto">智能适配</option><option value="cover">铺满屏幕</option><option value="contain">完整显示</option></select></label>
+      </section>
+      <details id="calibration" hidden>
+        <summary>校准屏幕</summary>
+        <p>按机身原图的宽高比例设定屏幕矩形，旋转时会自动换算。</p>
+        <label class="row">左边距<input type="range" min="0" max="97" step=".1" data-edge="0"><output></output></label>
+        <label class="row">上边距<input type="range" min="0" max="97" step=".1" data-edge="1"><output></output></label>
+        <label class="row">宽度<input type="range" min="3" max="100" step=".1" data-edge="2"><output></output></label>
+        <label class="row">高度<input type="range" min="3" max="100" step=".1" data-edge="3"><output></output></label>
+      </details>
+      <details>
+        <summary>光影与质感</summary>
+        <div id="background">
+          <label class="row">底图<select data-field="backdrop"><option value="lcd">屏中照</option><option value="main">主照片</option><option value="solid">纯色</option></select></label>
+          <label class="row" id="tint">底色<input type="color" data-field="color"></label>
+          <label class="row" id="haze">虚化<input type="range" min="0" max="100" data-field="blur" data-unit="100"><output></output></label>
+          <label class="row switch">底图颗粒<input type="checkbox" data-field="grain"></label>
+          <label class="row switch">柔化接缝<input type="checkbox" data-field="soft"></label>
+        </div>
+        <label class="row switch">机身投影<input type="checkbox" data-field="shadow"></label>
+        <label class="row switch">玻璃反光<input type="checkbox" data-field="gloss"></label>
+        <label class="row switch">屏幕网格与点按对焦<input type="checkbox" data-field="grid"></label>
+      </details>
+      <details>
+        <summary>相纸与题签</summary>
+        <label class="row switch">相纸白边和题签<input type="checkbox" data-field="border"></label>
+        <div id="print">
+          <input type="text" maxlength="32" data-field="caption" aria-label="作品标题" placeholder="作品标题">
+          <label class="row switch">显示主照片曝光参数<input type="checkbox" data-field="exif"></label>
+          <p id="metadata"></p>
+        </div>
+      </details>
+      <p class="private"><svg><use href="#lock"/></svg>所有照片仅在本机处理</p>
+    </aside>
+    <article aria-label="作品预览">
+      <div class="bench">
+        <div class="status"><span id="dimensions"></span><span id="current"></span><div class="spacer"></div><button id="enlarge" class="icon" aria-label="放大预览" title="放大预览"><svg><use href="#full"/></svg></button></div>
+        <div id="mat"><canvas id="printout" width="800" height="1000" aria-label="双景作品，拖动照片调整位置"></canvas></div>
+        <span class="tip">拖动调整位置 · 滚轮或双指缩放 · 双击复位</span>
+      </div>
+      <div class="rack">
+        <div class="heading"><h2>选择机身</h2><button class="text" id="copy"><svg><use href="#link"/></svg>复制机身链接</button></div>
+        <div id="bodies" role="group" aria-label="可用机身">
+          <button id="custom" title="导入自己的机背图，建议使用透明背景的 PNG"><svg><use href="#plus"/></svg>自定义</button>
+        </div>
+        <input type="file" hidden accept="image/png,image/webp,image/jpeg" id="camera">
+      </div>
+    </article>
+  </main>
+  <dialog id="viewer" aria-label="大图预览">
+    <button class="close icon" aria-label="关闭预览">×</button>
+    <canvas id="large"></canvas>
+  </dialog>
+  <dialog id="save" aria-labelledby="save-title">
+    <div class="heading"><h2 id="save-title">导出作品</h2><button class="close icon" aria-label="关闭导出">×</button></div>
+    <div class="choices" data-for="format" role="group" aria-label="导出类型">
+      <button data-value="jpeg">JPEG</button><button data-value="png">PNG</button><button data-value="video">3 秒快门</button>
+    </div>
+    <label class="row">导出尺寸<select id="width"><option value="1080"></option><option value="2048" selected></option><option value="3200"></option></select></label>
+    <p id="save-hint"></p>
+    <button id="create" class="primary">生成作品</button>
+    <div id="result" hidden>
+      <img id="output" alt="作品，长按保存" hidden>
+      <video id="movie" controls playsinline muted hidden></video>
+      <a id="download" class="primary">保存到设备</a>
+    </div>
+  </dialog>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <noscript>请开启 JavaScript 使用 FrameBack。</noscript>
+  <script src="app/models.js"></script>
+  <script src="app/geometry.js"></script>
+  <script src="app/session.js"></script>
+  <script src="app/metadata.js"></script>
+  <script src="app/paint.js"></script>
+  <script src="app/output.js"></script>
+  <script src="app/editor.js"></script>
+</body>
+</html>
