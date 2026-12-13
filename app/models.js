@@ -8,8 +8,13 @@ const FrameModels = (() => {
     {id:'a7c2',   brand:'SONY',       name:'α7C II',    fullName:'SONY α7C II',         lens:'FE 40mm f/2.5 G',     accent:'#e85a24', metal:'silver',   shell:'#222428', height:566, window:[86,174,526,344],  finder:'corner', style:'sony',       aliases:['sand']},
     {id:'s5m2',   brand:'LUMIX',      name:'S5M2',      fullName:'LUMIX S5M2',          lens:'LUMIX S 50mm f/1.8',  accent:'#d93025', metal:'slate',    shell:'#1e2126', height:678, window:[108,274,494,348], finder:'arch',   style:'lumix',      aliases:['slate']},
     {id:'x2d',    brand:'HASSELBLAD', name:'X2D 100C',  fullName:'HASSELBLAD X2D 100C', lens:'XCD 55V f/2.5',       accent:'#ff6a26', metal:'titanium', shell:'#26292e', height:642, window:[64,212,594,386],  finder:'arch',   style:'hasselblad', aliases:['polar']},
-    {id:'r6m2',   brand:'CANON',      name:'EOS R6 II', fullName:'CANON EOS R6 II',     lens:'RF 50mm f/1.8 STM',   accent:'#cc1f26', metal:'graphite', shell:'#1c1d20', height:672, window:[88,266,514,350],  finder:'arch',   style:'canon',      aliases:[]}
-  ].map(item=>({...item,width:920}))
+    {id:'r6m2',   brand:'CANON',      name:'EOS R6 II', fullName:'CANON EOS R6 II',     lens:'RF 50mm f/1.8 STM',   accent:'#cc1f26', metal:'graphite', shell:'#1c1d20', height:672, window:[88,266,514,350],  finder:'arch',   style:'canon',      aliases:[]},
+    {id:'a7m2',   brand:'SONY',       name:'α7 II',     fullName:'SONY α7 II',          lens:'FE 55mm f/1.8 ZA',    accent:'#e85a24', width:1100, height:773, window:[129,355,552,360], src:'assets/cam-a7m2.webp',  aliases:[]},
+    {id:'z6m2',   brand:'NIKON',      name:'Z 6II',     fullName:'NIKON Z 6II',         lens:'NIKKOR Z 24-70mm f/4 S', accent:'#d8a33a', width:1100, height:761, window:[132,364,586,329], src:'assets/cam-z6m2.webp', aliases:[]},
+    {id:'z30',    brand:'NIKON',      name:'Z30',       fullName:'NIKON Z30',           lens:'NIKKOR Z DX 16-50mm', accent:'#d8a33a', width:1100, height:777, window:[113,408,610,342], src:'assets/cam-z30.webp',   aliases:[]},
+    {id:'5d2',    brand:'CANON',      name:'5D II',     fullName:'CANON EOS 5D Mark II', lens:'EF 50mm f/1.4 USM',  accent:'#cc1f26', width:1100, height:828, window:[155,332,446,345], src:'assets/cam-5d2.webp',   aliases:[]},
+    {id:'em5m2',  brand:'OLYMPUS',    name:'E-M5 II',   fullName:'OLYMPUS OM-D E-M5 II', lens:'M.ZUIKO 12-40mm f/2.8', accent:'#2c789c', width:1100, height:736, window:[116,266,668,436], src:'assets/cam-em5m2.webp', aliases:[]}
+  ].map(item=>item.src?item:({...item,width:920}))
 
   function find(id){
     if(!id)return collection[0]
@@ -46,7 +51,7 @@ const FrameModels = (() => {
     return ctx.createPattern(textures.get(color),'repeat')
   }
   function draw(c,m) {
-    if(m.image){c.drawImage(m.image,0,0,m.width,m.height);return}
+    if(m.src || m.image){if(m.image)c.drawImage(m.image,0,0,m.width,m.height);return}
     const metal=metals[m.metal]||metals.graphite
     const [sx,sy,sw,sh]=m.window
     const h=m.height

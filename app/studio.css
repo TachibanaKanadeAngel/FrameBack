@@ -110,10 +110,12 @@ article {min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) 
 .rack .heading,#bodies {max-width:1080px;margin:0 auto}
 .rack .heading {margin-bottom:5px}
 #bodies {display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:3px}
-#bodies button {font-size:12px;flex-direction:column;flex:1;padding:7px 8px 5px;gap:2px;min-width:83px;min-height:74px;background:var(--well);border:1px solid transparent}
+#bodies button {font-size:12px;flex-direction:column;flex:1 0 84px;padding:7px 8px 5px;gap:2px;min-width:84px;min-height:74px;background:var(--well);border:1px solid transparent;position:relative}
 #bodies button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);background:var(--selected)}
 #bodies button:hover {border-color:var(--tone)}
-#bodies canvas {width:65px;height:45px;display:block}
+#bodies canvas,#bodies img {width:65px;height:45px;display:block;object-fit:contain}
+#bodies .badge {position:absolute;top:4px;right:4px;font-size:9px;line-height:1.15;padding:1px 4px;border-radius:4px;background:var(--paper);color:var(--tone);border:1px solid var(--line);font-weight:600}
+#bodies button[aria-pressed="true"] .badge {color:var(--accent);border-color:var(--accent)}
 #bodies #custom {border:1px dashed var(--tone);background:none}
 #custom svg {height:45px;width:24px}
 #notice {position:fixed;z-index:10;bottom:32px;left:50%;transform:translateX(-50%);padding:10px 18px;background:var(--ink);color:var(--paper);border-radius:8px;max-width:92vw;font-size:13px;width:max-content}
@@ -134,7 +136,7 @@ dialog::backdrop {background:#101615a6}
   .rack {padding-top:0;padding-bottom:4px}
   .rack .heading {margin-bottom:0}
   #bodies button {min-height:55px}
-  #bodies canvas {height:33px;width:48px}
+  #bodies canvas,#bodies img {height:33px;width:48px}
 }
 @media (max-width:760px) {
   header {height:56px;padding:0 12px;gap:1px;position:sticky;top:0;background:var(--paper);z-index:5}
@@ -150,8 +152,8 @@ dialog::backdrop {background:#101615a6}
   .status {padding:0 12px}
   .rack {padding:4px 12px 8px;border-bottom:1px solid var(--line)}
   .rack .heading {margin-bottom:0}
-  #bodies button {min-height:64px;min-width:74px;padding:4px}
-  #bodies canvas {height:38px;width:55px}
+  #bodies button {min-height:64px;min-width:74px;flex:0 0 74px;padding:4px}
+  #bodies canvas,#bodies img {height:38px;width:55px}
   aside {padding:0 16px;border:0;overflow:visible}
   .slot img {height:94px}
   .row {min-height:38px}

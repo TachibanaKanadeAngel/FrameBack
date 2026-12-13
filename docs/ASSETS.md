@@ -2,7 +2,29 @@
 
 ## 机身与标识
 
-内置的八款机身（FUJIFILM X100VI、LEICA Q3、NIKON Zf、RICOH GR III、SONY α7C II、LUMIX S5M2、HASSELBLAD X2D 100C、CANON EOS R6 II）均在 `app/models.js` 中通过 Canvas 2D 路径、渐变、刻度和程序纹理绘制，不包含任何官方产品摄影或第三方位图资产。相关品牌与型号名称归各自商标权利人所有，本项目为独立非官方工具，与各相机厂商无关联。界面图标和 FrameBack 标识使用内联 SVG，界面调用操作系统字体，仓库没有分发字体文件。
+内置的八款矢量机身（FUJIFILM X100VI、LEICA Q3、NIKON Zf、RICOH GR III、SONY α7C II、LUMIX S5M2、HASSELBLAD X2D 100C、CANON EOS R6 II）均在 `app/models.js` 中通过 Canvas 2D 路径、渐变、刻度和程序纹理绘制，不包含任何官方产品摄影或第三方位图资产。
+
+### 实拍机背素材
+
+除矢量机身外，工具还精选收录了五款正视棚拍的实拍机背（SONY α7 II、NIKON Z 6II、NIKON Z30、CANON EOS 5D Mark II、OLYMPUS OM-D E-M5 II），均来自 Wikimedia Commons 的 Creative Commons 授权摄影作品。原始图片经透明背景抠图、边缘去白边与等比缩放为 1100 px 宽的无背景 WebP，并标定屏幕显示矩形，未改变机背实体按键与铭文布局。按 CC BY-SA 协议要求，公开分发或二次发布含这些机身素材的工程与合成作品时，请保留原作者署名与同协议说明。
+
+|文件|机型|作者|授权|来源|
+|---|---|---|---|---|
+|`assets/cam-a7m2.webp`|SONY α7 II|Roman Eisele|CC BY-SA 4.0|[Sony A7II (ILCE-7M2) - rear view](https://commons.wikimedia.org/wiki/File:Sony_A7II_(ILCE-7M2)_-_rear_view.jpg)|
+|`assets/cam-z6m2.webp`|NIKON Z 6II|Thilo Parg|CC BY-SA 4.0|[Nikon Z 6II 4](https://commons.wikimedia.org/wiki/File:Nikon_Z_6II_4.jpg)|
+|`assets/cam-z30.webp`|NIKON Z30|Phiarc|CC BY-SA 4.0|[Nikon Z30 rear](https://commons.wikimedia.org/wiki/File:Nikon_Z30_rear.jpg)|
+|`assets/cam-5d2.webp`|CANON EOS 5D Mark II|Charles Lanteigne|CC BY-SA 3.0|[Canon EOS 5D Mark II back](https://commons.wikimedia.org/wiki/File:Canon_EOS_5D_Mark_II_back.jpg)|
+|`assets/cam-em5m2.webp`|OLYMPUS OM-D E-M5 II|Eric Gaba (Sting)|CC BY-SA 4.0|[Olympus OM-D E-M5 Mk II back](https://commons.wikimedia.org/wiki/File:Olympus_OM-D_E-M5_Mk_II_back.jpg)|
+
+|文件|SHA-256|
+|---|---|
+|`assets/cam-a7m2.webp`|`a2540bcda36137439d5b223d12400806ccc16ffde4e5fe4d4bcf8693506a2e97`|
+|`assets/cam-z6m2.webp`|`150d2a0902e4922681f1ac39d8029ee016764a4016fe05631a5df51d4ef624ab`|
+|`assets/cam-z30.webp`|`8ac7f007942cd4d04837c8ade91073e36f9eb616ec743ae2ae286af85b547f2c`|
+|`assets/cam-5d2.webp`|`390d61f19480dad02b8193d3f298f08b7efbefb7ba95315898f602acac558acc`|
+|`assets/cam-em5m2.webp`|`e245f92d54cb7c0ce32c3257bcea2b38a481e9aa364221f065ad31dfbe01d751`|
+
+相关品牌与型号名称归各自商标权利人所有，本项目为独立非官方工具，与各相机厂商无关联。界面图标和 FrameBack 标识使用内联 SVG，界面调用操作系统字体，仓库没有分发字体文件。
 
 ## 双景样片
 

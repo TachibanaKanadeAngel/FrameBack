@@ -150,6 +150,7 @@ const Paper = (()=>{
   let lastBody
   function chassis(model,scale) {
     if(model.image)return model.image
+    if(model.src)return null
     const resolution=Math.min(4,Math.max(1,Math.ceil(scale*1.3)))
     if(lastBody?.model===model && lastBody.resolution>=resolution)return lastBody.canvas
     const canvas=surface(model.width*resolution,model.height*resolution)
@@ -225,19 +226,21 @@ const Paper = (()=>{
   function camera(g,p,s,lcd,anim){
     const {body:b,screen:r,turn,scale}=p
     const lens=chassis(s.model,scale)
-    g.save()
-    g.translate(b.x,b.y+(turn?b.h:0))
-    if(turn)g.rotate(-Math.PI/2)
-    if(s.shadow){
-      g.shadowBlur=b.w*.046
-      g.shadowOffsetY=b.w*.035
-      g.shadowColor='rgba(12,8,8,.52)'
+    if(lens){
+      g.save()
+      g.translate(b.x,b.y+(turn?b.h:0))
+      if(turn)g.rotate(-Math.PI/2)
+      if(s.shadow){
+        g.shadowBlur=b.w*.046
+        g.shadowOffsetY=b.w*.035
+        g.shadowColor='rgba(12,8,8,.52)'
+      }
+      g.drawImage(lens,0,0,s.model.width*scale,s.model.height*scale)
+      g.restore()
     }
-    g.drawImage(lens,0,0,s.model.width*scale,s.model.height*scale)
-    g.restore()
 
     g.save()
-    mask(g,r,Math.min(r.w,r.h)*(s.model.image?0:.011))
+    mask(g,r,Math.min(r.w,r.h)*(s.model.custom?0:s.model.src?.005:.011))
     box(g,r,'#0c0c0d')
     const fit=Session.adapt(s,'lcd')
     if(s.fit==='auto' && fit==='contain'){

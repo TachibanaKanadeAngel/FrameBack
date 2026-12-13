@@ -4,7 +4,7 @@
 
 ![FrameBack 将日落的屏中照和月升的主画面拼成一幅相纸作品](docs/frameback.jpg)
 
-FrameBack 是一个在浏览器里运行的照片拼贴与摄影水印工具。内置八款经典风格矢量相机机身（FUJIFILM X100VI、LEICA Q3、NIKON Zf、RICOH GR III、SONY α7C II、LUMIX S5M2、HASSELBLAD X2D 100C、CANON EOS R6 II）。所有合成都在本机完成，无需注册，没有远程图片服务或第三方统计。
+FrameBack 是一个在浏览器里运行的照片拼贴与摄影水印工具。内置 **8 款矢量相机机身**（FUJIFILM X100VI、LEICA Q3、NIKON Zf、RICOH GR III、SONY α7C II、LUMIX S5M2、HASSELBLAD X2D 100C、CANON EOS R6 II）以及 **5 款带透明通道的实拍机背**（SONY α7 II、NIKON Z 6II、NIKON Z30、CANON EOS 5D Mark II、OLYMPUS OM-D E-M5 II）。所有合成都在本机完成，无需注册，没有远程图片服务或第三方统计。
 
 ## 做第一张作品
 
@@ -31,9 +31,9 @@ FrameBack 是一个在浏览器里运行的照片拼贴与摄影水印工具。�
 
 在页面地址后附加 `?cam=q3&layout=float&wm=film&look=mono` 即可一键复刻指定机身、构图、水印与色调配方（兼容早期 `?cam=tide` / `pine` 等旧参数）。页面上的「复制配方链接」只携带构图参数，不包含任何照片。离线版和自定义机身不提供分享链接。
 
-|机型|X100VI|Q3|Zf|GR III|α7C II|S5M2|X2D 100C|EOS R6 II|
-|---|---|---|---|---|---|---|---|---|
-|`cam`|`x100vi`|`q3`|`zf`|`gr3`|`a7c2`|`s5m2`|`x2d`|`r6m2`|
+|机型|X100VI|Q3|Zf|GR III|α7C II|S5M2|X2D 100C|EOS R6 II|α7 II 实拍|Z 6II 实拍|Z30 实拍|5D II 实拍|E-M5 II 实拍|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|`cam`|`x100vi`|`q3`|`zf`|`gr3`|`a7c2`|`s5m2`|`x2d`|`r6m2`|`a7m2`|`z6m2`|`z30`|`5d2`|`em5m2`|
 
 ## 导出与隐私
 
@@ -60,4 +60,4 @@ FrameBack 是一个在浏览器里运行的照片拼贴与摄影水印工具。�
 
 ## 素材与许可
 
-源码采用 [MIT License](LICENSE) 开源；`assets/` 中的第三方实拍样片沿用原 Creative Commons 协议，详见[素材记录](docs/ASSETS.md)。八款机身均为纯 Canvas 2D 代码绘制的风格化插画；文中及界面提及的相机品牌与型号名称为其各自权利人的商标，本项目为独立非官方社区工具，与各厂商无隶属或背书关系。用户导入的照片和机身素材由用户自行管理。
+源码采用 [MIT License](LICENSE) 开源；`assets/` 中的第三方实拍样片与实拍机背沿用原 Creative Commons 协议，详见[素材记录](docs/ASSETS.md)。八款矢量机身均为纯 Canvas 2D 代码绘制的风格化插画；文中及界面提及的相机品牌与型号名称为其各自权利人的商标，本项目为独立非官方社区工具，与各厂商无隶属或背书关系。用户导入的照片和机身素材由用户自行管理。

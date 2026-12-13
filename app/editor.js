@@ -8,7 +8,7 @@
   const first=FrameModels.find(params.get('cam'))
   const targets={lcd:'屏中照',main:'主照片',body:'机身'}
   const undo=[],redo=[]
-  let s,examples,paris=null,target='lcd',placement,request,timer,slot='main',importTicket=0
+  let s,examples,paris=null,target='lcd',placement,request,timer,slot='main',importTicket=0,bodyTicket=0
   let highlight=null,highlightTimer=null,lastSwatchPair='',persistPrefs=true,lastPrefs=''
 
   try{
@@ -225,7 +225,7 @@
     byId('tint').hidden=s.backdrop!=='solid'
     byId('haze').hidden=s.backdrop==='solid'
     byId('dimensions').textContent=Framing.size(s,2048).join(' × ')+' px'
-    const custom=!!s.model.image
+    const custom=!!s.model.custom
     byId('calibration').hidden=!custom
     byId('copy').hidden=custom||location.protocol==='file:'
     for(const btn of all('#bodies button'))btn.setAttribute('aria-pressed',btn.dataset.model===s.model.id)
@@ -379,21 +379,47 @@
     }
   }
 
+  async function ensureModel(item){
+    if(!item?.src || item.image)return item
+    const img=await loadImage(item.src)
+    item.image=img
+    return item
+  }
   function fillRack(){
     byId('custom').dataset.model='custom'
     for(const item of models){
       const button=document.createElement('button')
       button.dataset.model=item.id
-      const c=Paper.surface(208,144)
-      const g=c.getContext('2d')
-      const k=Math.min(204/item.width,140/item.height)
-      g.translate((208-k*item.width)/2,(144-k*item.height)/2)
-      g.scale(k,k)
-      FrameModels.draw(g,item)
-      button.title=item.fullName+(item.lens?' · '+item.lens:'')
-      button.append(c,document.createTextNode(item.name))
-      button.onclick=()=>{
+      if(item.src){
+        const img=document.createElement('img')
+        img.src=item.src
+        img.alt=''
+        img.loading='lazy'
+        const badge=document.createElement('span')
+        badge.className='badge'
+        badge.textContent='实拍'
+        button.title='实拍机背 · '+item.fullName+(item.lens?' · '+item.lens:'')
+        button.append(img,document.createTextNode(item.name),badge)
+      }else{
+        const c=Paper.surface(208,144)
+        const g=c.getContext('2d')
+        const k=Math.min(204/item.width,140/item.height)
+        g.translate((208-k*item.width)/2,(144-k*item.height)/2)
+        g.scale(k,k)
+        FrameModels.draw(g,item)
+        button.title=item.fullName+(item.lens?' · '+item.lens:'')
+        button.append(c,document.createTextNode(item.name))
+      }
+      button.onclick=async()=>{
         if(s.model===item)return
+        const ticket=++bodyTicket
+        if(item.src && !item.image){
+          button.disabled=true
+          try{await ensureModel(item)}
+          catch(error){notice(error.message);return}
+          finally{button.disabled=false}
+        }
+        if(ticket!==bodyTicket)return
         savePoint()
         s.model=item
         select('body',true);sync()
@@ -452,8 +478,9 @@
       const [a,b]=loaded
       savePoint()
       if(key==='body'){
+        ++bodyTicket
         const {width,height}=a.image
-        const m={...a,width,height,name:'自定义',id:'custom'}
+        const m={...a,width,height,name:'自定义',id:'custom',custom:true}
         s.model={...m,window:Framing.calibrate([10,29,56,57],m)}
         byId('calibration').open=true
         reset('body')
@@ -581,7 +608,7 @@
     }
   }
   async function start(){
-    const [lcd,main]=await Promise.all([loadImage('assets/sunset.jpg'),loadImage('assets/moonrise.jpg')])
+    const [lcd,main]=await Promise.all([loadImage('assets/sunset.jpg'),loadImage('assets/moonrise.jpg'),ensureModel(first)])
     examples={lcd:{image:lcd,info:'',meta:PhotoMeta.empty()},main:{image:main,info:'',meta:PhotoMeta.empty()}}
     s=Session.newState(examples,first)
     applyPrefsAndRecipe(s)

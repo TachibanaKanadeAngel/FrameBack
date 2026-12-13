@@ -11,8 +11,9 @@ const fits=(a,b)=>b.x>=a.x-1e-5 && b.y>=a.y-1e-5 &&
   b.x+b.w<=a.x+a.w+1e-5 && b.y+b.h<=a.y+a.h+1e-5
 
 test('every model and LCD stays within its panel at both drag limits',()=>{
-  assert.equal(new Set(collection.map(m=>m.id)).size,8)
+  assert.equal(new Set(collection.map(m=>m.id)).size,13)
   assert.equal(find('q3').fullName,'LEICA Q3')
+  assert.equal(find('a7m2').fullName,'SONY α7 II')
   assert.equal(find('pine').id,'zf')
   for(const model of collection)for(const layout of ['stack','side','float'])
   for(const rotate of ['flat','vertical','auto'])for(const ratio of [0,.5625,.75,.8,1,1.5,16/9])
@@ -174,7 +175,7 @@ test('Paper.draw renders all watermarks, paletteStrip, HUD, and mono fallback wi
     const ops=[]
     const g={
       imageSmoothingQuality:'high',fillStyle:'',strokeStyle:'',lineWidth:1,font:'',textAlign:'',textBaseline:'',globalAlpha:1,globalCompositeOperation:'source-over',shadowBlur:0,shadowOffsetY:0,shadowColor:'',
-      save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},arc(){},roundRect(){},clip(){},fill(){},stroke(){},clearRect(){},
+      save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},arc(){},roundRect(){},clip(){},fill(){},stroke(){},clearRect(){},
       fillRect(){},strokeRect(){},setLineDash(){},drawImage(){},fillText(t,x,y,m){ops.push({t,x,y,m})},measureText(t){return{width:String(t).length*6}},
       createLinearGradient(){return{addColorStop(){}}},createRadialGradient(){return{addColorStop(){}}},createPattern(){return{}},
       putImageData(){},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},
@@ -195,6 +196,15 @@ test('Paper.draw renders all watermarks, paletteStrip, HUD, and mono fallback wi
     }
     const img={width:2400,height:1600,src:'sunset.jpg'}
     const img2={width:2400,height:1600,src:'moonrise.jpg'}
+    for(const model of collection){
+      const {g}=makeCtx(withFilter)
+      const target={width:1080,height:1350,getContext(){return new Proxy(g,{set(t,p,v){if(p==='globalCompositeOperation'&&v==='saturation')satUsed=true;t[p]=v;return true}})}}
+      vm.runInContext(`(()=>{
+        const m=FrameModels.find('${model.id}');
+        const s=Session.newState({main:{image:globalThis.__img2,info:'',meta:PhotoMeta.empty()},lcd:{image:globalThis.__img,info:'',meta:PhotoMeta.empty()}},m);
+        Paper.draw(globalThis.__target,s);
+      })()`,Object.assign(ctx,{__img:img,__img2:img2,__target:target}))
+    }
     for(const wm of ['classic','studio','film','overlay','none']){
       const {g}=makeCtx(withFilter)
       const target={width:1080,height:1350,getContext(){return new Proxy(g,{set(t,p,v){if(p==='globalCompositeOperation'&&v==='saturation')satUsed=true;t[p]=v;return true}})}}
@@ -216,10 +226,12 @@ test('EXIF falls back to DateTimeDigitized and standalone script inlines all ass
   w(26,1);w(28,0x9004);w(30,2);l(32,20);l(36,50);put(50,'2025:10:01 07:30:00')
   assert.equal(PhotoMeta.read(buf).takenAt.full,'2025.10.01 07:30')
   const root=resolve(__dirname,'..')
-  const editor=readFileSync(resolve(root,'app/editor.js'),'utf8')
   const tool=readFileSync(resolve(root,'tools/standalone.cjs'),'utf8')
   assert.ok(!/assets\/[a-z]+\.jpg/.test(tool))
-  for(const [,name] of editor.matchAll(/'assets\/([^']+)'/g)){
-    assert.ok(readFileSync(resolve(root,'assets',name)).byteLength>0)
+  for(const srcFile of ['app/editor.js','app/models.js']){
+    const text=readFileSync(resolve(root,srcFile),'utf8')
+    for(const [,name] of text.matchAll(/'assets\/([^']+)'/g)){
+      assert.ok(readFileSync(resolve(root,'assets',name)).byteLength>0,name)
+    }
   }
 })
