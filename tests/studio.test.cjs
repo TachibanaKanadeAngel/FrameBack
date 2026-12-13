@@ -1,6 +1,9 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {readFileSync}=require('node:fs')
+const {readFileSync,mkdtempSync,rmSync}=require('node:fs')
+const {tmpdir}=require('node:os')
+const {execFileSync}=require('node:child_process')
+const {createHash}=require('node:crypto')
 const {resolve}=require('node:path')
 const vm=require('node:vm')
 const Framing=require('../app/geometry.js')
@@ -10,11 +13,51 @@ const {PhotoMeta}=exposureInfo
 const fits=(a,b)=>b.x>=a.x-1e-5 && b.y>=a.y-1e-5 &&
   b.x+b.w<=a.x+a.w+1e-5 && b.y+b.h<=a.y+a.h+1e-5
 
-test('every model and LCD stays within its panel at both drag limits',()=>{
-  assert.equal(new Set(collection.map(m=>m.id)).size,13)
+test('photo and vector models have distinct recipes and retain earlier aliases',()=>{
+  assert.equal(new Set(collection.map(m=>m.id)).size,collection.length)
+  assert.equal(collection.filter(m=>m.src).length,20)
+  assert.equal(collection.filter(m=>!m.src).length,8)
   assert.equal(find('q3').fullName,'LEICA Q3')
   assert.equal(find('a7m2').fullName,'SONY α7 II')
+  assert.equal(find('XE1').fullName,'FUJIFILM X-E1')
   assert.equal(find('pine').id,'zf')
+})
+test('full-size and preview WebPs have calibrated dimensions, alpha and documented sources',()=>{
+  const docs=readFileSync(resolve(__dirname,'../docs/ASSETS.md'),'utf8')
+  const seen=new Set()
+  for(const m of collection.filter(m=>m.src)){
+    const [x,y,w,h]=m.window
+    assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=m.width&&y+h<=m.height,m.id)
+    assert.ok(m.credit.author&&docs.includes(m.credit.author)&&docs.includes(m.credit.file),m.id)
+    for(const [path,width] of [[m.src,m.width],[m.thumb,288]]){
+      const data=readFileSync(resolve(__dirname,'..',path))
+      assert.equal(data.toString('ascii',8,16),'WEBPVP8X',path)
+      assert.ok(data[20]&16,path)
+      assert.equal(data.readUIntLE(24,3)+1,width,path)
+      assert.equal(data.readUIntLE(27,3)+1,Math.round(m.height*width/m.width),path)
+      const hash=createHash('sha256').update(data).digest('hex')
+      assert.ok(!seen.has(hash)&&docs.includes(hash),path)
+      seen.add(hash)
+    }
+  }
+})
+test('credits follow the selected body and visible photos only',()=>{
+  const ctx=vm.createContext({})
+  vm.runInContext(readFileSync(resolve(__dirname,'../app/output.js'),'utf8'),ctx)
+  const credits=vm.runInContext('Output.credits',ctx)
+  const photos={main:{},lcd:{credit:{file:'example.jpg',author:'Test',license:'CC BY 2.0'}}}
+  for(const model of collection){
+    const entries=credits({model,photos,pair:false})
+    assert.equal(entries.length,model.src?1:0)
+    if(model.src){
+      assert.equal(entries[0].source,'https://commons.wikimedia.org/wiki/File:'+model.credit.file)
+      assert.match(entries[0].terms,/^https:\/\/creativecommons\.org\/(licenses|publicdomain)\//)
+    }
+    assert.equal(credits({model,photos,pair:true}).length,entries.length+1)
+  }
+  assert.equal(credits({model:{custom:true},photos,pair:false}).length,0)
+})
+test('every model and LCD stays within its panel at both drag limits',()=>{
   for(const model of collection)for(const layout of ['stack','side','float'])
   for(const rotate of ['flat','vertical','auto'])for(const ratio of [0,.5625,.75,.8,1,1.5,16/9])
   for(const x of [-1,1])for(const y of [-1,1])for(const split of [.3,.7]){
@@ -161,10 +204,9 @@ test('page scripts use a shared scope without conflicting declarations',()=>{
   const ctx=vm.createContext({})
   for(const [,path] of html.matchAll(/<script src="([^"]+)"><\/script>/g)){
     const code=readFileSync(resolve(root,path),'utf8')
-    if(path.endsWith('editor.js')){
-      new vm.Script(code)
-      for(const [,id] of code.matchAll(/byId\('([^']+)'\)/g))assert.ok(ids.includes(id),id)
-    }else vm.runInContext(code,ctx)
+    for(const [,id] of code.matchAll(/byId\('([^']+)'\)/g))assert.ok(ids.includes(id),id)
+    if(path.endsWith('editor.js'))new vm.Script(code)
+    else vm.runInContext(code,ctx)
   }
   assert.equal(vm.runInContext("Session.zoom('body',2)",ctx),1)
   assert.equal(vm.runInContext("Paper.exposure(.41).iris",ctx),1)
@@ -201,7 +243,9 @@ test('Paper.draw renders all watermarks, paletteStrip, HUD, and mono fallback wi
       const target={width:1080,height:1350,getContext(){return new Proxy(g,{set(t,p,v){if(p==='globalCompositeOperation'&&v==='saturation')satUsed=true;t[p]=v;return true}})}}
       vm.runInContext(`(()=>{
         const m=FrameModels.find('${model.id}');
+        if(m.src)m.image={width:m.width,height:m.height};
         const s=Session.newState({main:{image:globalThis.__img2,info:'',meta:PhotoMeta.empty()},lcd:{image:globalThis.__img,info:'',meta:PhotoMeta.empty()}},m);
+        Paper.previewBody(globalThis.__target,m,s.photos.lcd.image,'none');
         Paper.draw(globalThis.__target,s);
       })()`,Object.assign(ctx,{__img:img,__img2:img2,__target:target}))
     }
@@ -217,7 +261,7 @@ test('Paper.draw renders all watermarks, paletteStrip, HUD, and mono fallback wi
     assert.equal(satUsed,!withFilter)
   }
 })
-test('EXIF falls back to DateTimeDigitized and standalone script inlines all asset filenames',()=>{
+test('EXIF falls back to DateTimeDigitized',()=>{
   const buf=new ArrayBuffer(128),d=new DataView(buf),u8=new Uint8Array(buf)
   d.setUint32(0,0xffd8ffe1);d.setUint16(4,124);d.setUint32(6,0x45786966)
   const base=12,w=(p,x)=>d.setUint16(base+p,x,true),l=(p,x)=>d.setUint32(base+p,x,true)
@@ -225,13 +269,21 @@ test('EXIF falls back to DateTimeDigitized and standalone script inlines all ass
   w(0,0x4949);w(2,42);l(4,8);w(8,1);w(10,0x8769);w(12,4);l(14,1);l(18,26)
   w(26,1);w(28,0x9004);w(30,2);l(32,20);l(36,50);put(50,'2025:10:01 07:30:00')
   assert.equal(PhotoMeta.read(buf).takenAt.full,'2025.10.01 07:30')
+})
+test('offline build embeds every camera, thumbnail and sample',()=>{
   const root=resolve(__dirname,'..')
-  const tool=readFileSync(resolve(root,'tools/standalone.cjs'),'utf8')
-  assert.ok(!/assets\/[a-z]+\.jpg/.test(tool))
-  for(const srcFile of ['app/editor.js','app/models.js']){
-    const text=readFileSync(resolve(root,srcFile),'utf8')
-    for(const [,name] of text.matchAll(/'assets\/([^']+)'/g)){
-      assert.ok(readFileSync(resolve(root,'assets',name)).byteLength>0,name)
-    }
+  const folder=mkdtempSync(resolve(tmpdir(),'frameback-test-'))
+  try{
+    const file=resolve(folder,'offline.html')
+    execFileSync(process.execPath,[resolve(root,'tools/standalone.cjs'),file])
+    const html=readFileSync(file,'utf8')
+    assert.doesNotMatch(html,/<script src=|rel="stylesheet"|['"]assets\//)
+    assert.ok(html.includes('MIT License')&&html.includes('实拍机背素材'))
+    const data=new Set(Array.from(html.matchAll(/data:image\/(?:webp|jpeg);base64,([^']+)/g),m=>m[1]))
+    const files=collection.filter(m=>m.src).flatMap(m=>[m.src,m.thumb])
+    for(const photo of ['sunset','moonrise','eiffel-dawn','eiffel-night'])files.push('assets/'+photo+'.jpg')
+    for(const name of files)assert.ok(data.has(readFileSync(resolve(root,name)).toString('base64')),name)
+  }finally{
+    rmSync(folder,{recursive:true,force:true})
   }
 })

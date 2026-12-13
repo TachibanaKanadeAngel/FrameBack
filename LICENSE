@@ -24,6 +24,10 @@ SOFTWARE.
 
 Scope Note for Third-Party Sample Assets:
 The MIT License above applies to the source code, styles, tests, scripts, and
-procedurally generated scenes in this repository. Built-in vector chassis (8 models: FUJIFILM X100VI, LEICA Q3, NIKON Zf, RICOH GR III, SONY α7C II, LUMIX S5M2, HASSELBLAD X2D 100C, CANON EOS R6 II) are procedurally drawn in `app/models.js`. Third-party photographs under `assets/` (including `eiffel-dawn.jpg`, `eiffel-night.jpg`, and the `cam-*.webp` real camera-back photos) remain governed by their original Creative Commons licenses and attribution requirements as documented in `docs/ASSETS.md`.
+procedurally generated scenes in this repository. The eight vector camera
+bodies are drawn in `app/models.js`. Third-party photographs in `assets/`
+(`eiffel-*.jpg`, `cam-*.webp` and `mini-*.webp`) and their reproductions in
+the previews under `docs/` retain the Creative Commons licenses or CC0
+dedications listed with their creators and sources in `docs/ASSETS.md`.
 Camera brand and model names referenced in the interface are trademarks of
 their respective owners; this project is an independent, unofficial tool.

@@ -106,27 +106,53 @@ article {min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) 
 #printout:active {cursor:grabbing}
 .bench.over {box-shadow:inset 0 0 0 4px var(--accent)}
 .tip {align-self:center;text-align:center;font-size:12px;color:var(--tone)}
-.rack {padding:10px clamp(18px,3vw,46px) 16px;min-width:0;border-top:1px solid var(--line)}
-.rack .heading,#bodies {max-width:1080px;margin:0 auto}
-.rack .heading {margin-bottom:5px}
-#bodies {display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:3px}
-#bodies button {font-size:12px;flex-direction:column;flex:1 0 84px;padding:7px 8px 5px;gap:2px;min-width:84px;min-height:74px;background:var(--well);border:1px solid transparent;position:relative}
-#bodies button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);background:var(--selected)}
-#bodies button:hover {border-color:var(--tone)}
-#bodies canvas,#bodies img {width:65px;height:45px;display:block;object-fit:contain}
-#bodies .badge {position:absolute;top:4px;right:4px;font-size:9px;line-height:1.15;padding:1px 4px;border-radius:4px;background:var(--paper);color:var(--tone);border:1px solid var(--line);font-weight:600}
-#bodies button[aria-pressed="true"] .badge {color:var(--accent);border-color:var(--accent)}
-#bodies #custom {border:1px dashed var(--tone);background:none}
-#custom svg {height:45px;width:24px}
+.rack {padding:9px clamp(16px,2.5vw,42px) 10px;min-width:0;border-top:1px solid var(--line)}
+.rack .heading,#bodies {max-width:1160px;margin:0 auto}
+.rack .heading {margin-bottom:5px;gap:6px}
+.rack .heading h2 {margin-right:9px}
+.rack .icon {width:30px;height:30px;min-height:30px;border:1px solid var(--line)}
+.rack .icon svg {width:15px}
+#kinds {display:flex;gap:2px}
+#kinds button,#try-all {font-size:12px;min-height:31px;gap:5px}
+#kinds button {color:var(--tone)}
+#kinds small {font:11px Consolas,monospace}
+#kinds [aria-pressed="true"],#custom[aria-pressed="true"] {color:var(--accent);background:var(--selected)}
+#custom {padding:0 9px;gap:3px}
+#try-all {border:1px solid var(--line);margin-right:4px}
+#try-all svg {width:15px;color:var(--accent)}
+#bodies {position:relative;display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:4px;scroll-snap-type:x proximity}
+#bodies button,#proofs button {position:relative;flex-direction:column;font-size:12px;
+  background:var(--well);border:1px solid transparent;border-radius:10px;gap:4px;padding:8px 8px 5px}
+#bodies button {flex:1 0 100px;scroll-snap-align:start;white-space:nowrap}
+#bodies canvas {width:76px;display:block}
+#bodies button:hover,#proofs button:hover {border-color:var(--tone)}
+#bodies [aria-pressed="true"],#proofs [aria-pressed="true"] {color:var(--accent);border-color:var(--accent);background:var(--selected)}
+#bodies [aria-pressed="true"]::after,#proofs [aria-pressed="true"]::after {
+  content:"";position:absolute;width:7px;height:7px;top:6px;right:6px;background:var(--accent);border-radius:50%}
+#bodies [aria-busy="true"],#proofs [aria-busy="true"] {opacity:.6;cursor:progress}
 #notice {position:fixed;z-index:10;bottom:32px;left:50%;transform:translateX(-50%);padding:10px 18px;background:var(--ink);color:var(--paper);border-radius:8px;max-width:92vw;font-size:13px;width:max-content}
 dialog {border:0;background:var(--paper);color:var(--ink);max-height:90dvh;max-width:94vw;border-radius:16px;padding:20px}
 dialog::backdrop {background:#101615a6}
 .close {font:25px/1 Arial}
+#wall[open] {display:flex;flex-direction:column;width:min(1080px,94vw);padding:17px 20px 12px}
+#wall h2 {font-size:18px;margin-right:8px}
+#wall .heading {margin:0 0 13px;flex-wrap:wrap}
+#wall-brand {max-width:40%}
+#wall-hint {margin:9px 0 0;text-align:center}
+#proofs {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,176px),1fr));grid-auto-rows:max-content;align-content:start;
+  gap:10px;overflow:auto;overscroll-behavior:contain;padding:4px;scrollbar-width:thin;min-height:0}
+#proofs button {min-width:0;min-height:max-content;justify-content:flex-start;padding:14px 8px 9px;gap:1px;font-weight:600}
+#proofs canvas {display:block;flex-shrink:0;width:88%;max-width:220px;margin:4px auto 12px;filter:drop-shadow(0 5px 4px #0002)}
+#proofs[data-view="print"] canvas {width:92%;max-height:230px;object-fit:contain;filter:none}
+#proofs small {font-size:11px;font-weight:400;color:var(--tone)}
 #viewer {padding:0;background:none;border-radius:0;overflow:visible}
 #viewer canvas {max-height:88vh;max-width:90vw;display:block}
 #viewer button {position:absolute;right:8px;top:8px;background:var(--paper)}
-#save {width:385px}
+#save {width:385px;overflow:auto}
 #save h2 {font-size:18px}
+#credits {padding:6px 0;font-size:12px}
+#sources a {display:inline;padding:0;text-decoration:underline;color:var(--accent)}
+#copy-credits {color:var(--accent)}
 #save .primary {margin-top:10px;width:100%}
 #result img,#result video {max-height:45vh;max-width:100%;display:block;margin:12px auto 0}
 @media (min-width:761px) and (max-height:660px){
@@ -135,8 +161,11 @@ dialog::backdrop {background:#101615a6}
   .bench {grid-template-rows:35px minmax(0,1fr) 30px}
   .rack {padding-top:0;padding-bottom:4px}
   .rack .heading {margin-bottom:0}
-  #bodies button {min-height:55px}
-  #bodies canvas,#bodies img {height:33px;width:48px}
+  #bodies button {padding:4px;gap:1px;flex-basis:84px}
+  #bodies canvas {width:52px}
+}
+@media (max-width:960px) {
+  .rack .heading h2 {display:none}
 }
 @media (max-width:760px) {
   header {height:56px;padding:0 12px;gap:1px;position:sticky;top:0;background:var(--paper);z-index:5}
@@ -149,11 +178,25 @@ dialog::backdrop {background:#101615a6}
   article {order:-1;display:block}
   .bench {grid-template-rows:37px minmax(0,1fr) 30px;height:clamp(305px,51svh,560px)}
   .tip,.status {font-size:11px}
-  .status {padding:0 12px}
+  .status {padding:0 12px;gap:10px}
+  #copy {min-width:32px}
+  #copy span {display:none}
   .rack {padding:4px 12px 8px;border-bottom:1px solid var(--line)}
-  .rack .heading {margin-bottom:0}
-  #bodies button {min-height:64px;min-width:74px;flex:0 0 74px;padding:4px}
-  #bodies canvas,#bodies img {height:38px;width:55px}
+  .rack .heading {margin-bottom:0;gap:3px}
+  .rack .icon {display:none}
+  #custom,#try-all,#kinds button {padding:0 7px}
+  #try-all {margin:0}
+  #bodies {gap:6px}
+  #bodies button {flex:0 0 84px;padding:6px 3px 4px;gap:2px}
+  #bodies canvas {width:64px}
+  #proofs {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #wall[open] {padding:12px 9px}
+  #wall .heading {gap:4px;margin:0 3px 8px}
+  #wall h2 {font-size:15px;margin-right:0}
+  #wall-brand {max-width:28%;padding:4px}
+  #wall-view button {padding:0 6px;min-height:30px}
+  #proofs button {font-size:11px;padding:8px 3px}
+  #wall-hint {font-size:11px}
   aside {padding:0 16px;border:0;overflow:visible}
   .slot img {height:94px}
   .row {min-height:38px}
@@ -162,6 +205,11 @@ dialog::backdrop {background:#101615a6}
   .private {margin-bottom:calc(24px + env(safe-area-inset-bottom))}
 }
 @media(max-width:370px){
+  #kinds button,#custom,#try-all {padding:0 4px}
+  #wall h2 {display:none}
+  #wall-brand {max-width:40%}
+  .status {gap:5px}
+  #dimensions {font-size:11px}
   #export svg {display:none}
   #export {padding:0 7px}
   .icon {width:29px}

@@ -63,6 +63,58 @@ const Output = (() => {
       canvas.width=canvas.height=1
     }
   }
+  const licenses={
+    'CC0':'publicdomain/zero/1.0',
+    'CC BY 2.0':'licenses/by/2.0',
+    'CC BY-SA 3.0':'licenses/by-sa/3.0',
+    'CC BY-SA 4.0':'licenses/by-sa/4.0'
+  }
+  function credits(s){
+    const items=[]
+    function add(credit,change){
+      if(!credit)return
+      const {file,author,license}=credit
+      items.push({title:file.replaceAll('_',' '),author,license,change,
+        source:'https://commons.wikimedia.org/wiki/File:'+file,
+        terms:'https://creativecommons.org/'+licenses[license]+'/'})
+    }
+    add(s.model.credit,'机背裁切、校正与屏幕合成')
+    if(s.pair)add(s.photos.lcd.credit,'屏中照裁切与合成')
+    add(s.photos.main.credit,'照片裁切与合成')
+    return items
+  }
+  function showCredits(s){
+    const items=credits(s)
+    const panel=document.getElementById('credits')
+    panel.hidden=!items.length
+    panel.open=false
+    const host=document.getElementById('sources')
+    host.replaceChildren()
+    const link=(text,url)=>{
+      const a=document.createElement('a')
+      a.href=url
+      a.textContent=text
+      a.target='_blank'
+      a.rel='noopener noreferrer'
+      return a
+    }
+    const lines=[]
+    for(const {title,author,license,source,terms,change} of items){
+      const row=document.createElement('p')
+      row.append(link(title,source),' · '+author+' / ',link(license,terms),' · '+change)
+      host.append(row)
+      lines.push([title+' · '+author+' / '+license,source,terms,change].join('\n'))
+    }
+    const copy=document.getElementById('copy-credits')
+    copy.textContent='复制署名与来源'
+    copy.onclick=async()=>{
+      const text=lines.join('\n\n')
+      try{
+        await navigator.clipboard.writeText(text)
+        copy.textContent='已复制署名与来源'
+      }catch{window.prompt('复制署名与来源',text)}
+    }
+  }
   function connect(state) {
     const el=id=>document.getElementById(id)
     const dialog=el('save'),width=el('width'),create=el('create'),hint=el('save-hint')
@@ -96,7 +148,7 @@ const Output = (() => {
       if(!busy){format=button.dataset.value;sync()}
     })
     width.onchange=sync
-    el('export').onclick=()=>{sync();dialog.showModal()}
+    el('export').onclick=()=>{sync();showCredits(state());dialog.showModal()}
     dialog.oncancel=e=>{if(busy)e.preventDefault()}
     dialog.querySelector('.close').onclick=()=>{if(!busy)dialog.close()}
     dialog.onclose=release
@@ -131,5 +183,5 @@ const Output = (() => {
       }
     }
   }
-  return {connect,produce,videoType}
+  return {connect,produce,videoType,credits}
 })()

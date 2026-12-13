@@ -1,6 +1,6 @@
-/* Procedural camera backs inspired by iconic cameras. All positions are in local design units. */
+/* Camera backs and their LCD bounds, in local design units. */
 const FrameModels = (() => {
-  const collection = [
+  const vectors = [
     {id:'x100vi', brand:'FUJIFILM',   name:'X100VI',    fullName:'FUJIFILM X100VI',     lens:'FUJINON 23mm f/2',    accent:'#ef542d', metal:'silver',   shell:'#252628', height:572, window:[83,184,520,341],  finder:'corner', style:'fuji',       aliases:['tide']},
     {id:'q3',     brand:'LEICA',      name:'Q3',        fullName:'LEICA Q3',            lens:'SUMMILUX 28mm f/1.7', accent:'#d9232e', metal:'graphite', shell:'#1d1e20', height:562, window:[120,166,536,352], finder:'corner', style:'leica',      aliases:['plum']},
     {id:'zf',     brand:'NIKON',      name:'Zf',        fullName:'NIKON Zf',            lens:'NIKKOR Z 40mm f/2',   accent:'#d8a33a', metal:'graphite', shell:'#222725', height:668, window:[68,260,534,350],  finder:'arch',   style:'nikon',      aliases:['pine']},
@@ -8,13 +8,72 @@ const FrameModels = (() => {
     {id:'a7c2',   brand:'SONY',       name:'α7C II',    fullName:'SONY α7C II',         lens:'FE 40mm f/2.5 G',     accent:'#e85a24', metal:'silver',   shell:'#222428', height:566, window:[86,174,526,344],  finder:'corner', style:'sony',       aliases:['sand']},
     {id:'s5m2',   brand:'LUMIX',      name:'S5M2',      fullName:'LUMIX S5M2',          lens:'LUMIX S 50mm f/1.8',  accent:'#d93025', metal:'slate',    shell:'#1e2126', height:678, window:[108,274,494,348], finder:'arch',   style:'lumix',      aliases:['slate']},
     {id:'x2d',    brand:'HASSELBLAD', name:'X2D 100C',  fullName:'HASSELBLAD X2D 100C', lens:'XCD 55V f/2.5',       accent:'#ff6a26', metal:'titanium', shell:'#26292e', height:642, window:[64,212,594,386],  finder:'arch',   style:'hasselblad', aliases:['polar']},
-    {id:'r6m2',   brand:'CANON',      name:'EOS R6 II', fullName:'CANON EOS R6 II',     lens:'RF 50mm f/1.8 STM',   accent:'#cc1f26', metal:'graphite', shell:'#1c1d20', height:672, window:[88,266,514,350],  finder:'arch',   style:'canon',      aliases:[]},
-    {id:'a7m2',   brand:'SONY',       name:'α7 II',     fullName:'SONY α7 II',          lens:'FE 55mm f/1.8 ZA',    accent:'#e85a24', width:1100, height:773, window:[129,355,552,360], src:'assets/cam-a7m2.webp',  aliases:[]},
-    {id:'z6m2',   brand:'NIKON',      name:'Z 6II',     fullName:'NIKON Z 6II',         lens:'NIKKOR Z 24-70mm f/4 S', accent:'#d8a33a', width:1100, height:761, window:[132,364,586,329], src:'assets/cam-z6m2.webp', aliases:[]},
-    {id:'z30',    brand:'NIKON',      name:'Z30',       fullName:'NIKON Z30',           lens:'NIKKOR Z DX 16-50mm', accent:'#d8a33a', width:1100, height:777, window:[113,408,610,342], src:'assets/cam-z30.webp',   aliases:[]},
-    {id:'5d2',    brand:'CANON',      name:'5D II',     fullName:'CANON EOS 5D Mark II', lens:'EF 50mm f/1.4 USM',  accent:'#cc1f26', width:1100, height:828, window:[155,332,446,345], src:'assets/cam-5d2.webp',   aliases:[]},
-    {id:'em5m2',  brand:'OLYMPUS',    name:'E-M5 II',   fullName:'OLYMPUS OM-D E-M5 II', lens:'M.ZUIKO 12-40mm f/2.8', accent:'#2c789c', width:1100, height:736, window:[116,266,668,436], src:'assets/cam-em5m2.webp', aliases:[]}
-  ].map(item=>item.src?item:({...item,width:920}))
+    {id:'r6m2',   brand:'CANON',      name:'EOS R6 II', fullName:'CANON EOS R6 II',     lens:'RF 50mm f/1.8 STM',   accent:'#cc1f26', metal:'graphite', shell:'#1c1d20', height:672, window:[88,266,514,350],  finder:'arch',   style:'canon',      aliases:[]}
+  ].map(item=>({...item,width:920}))
+
+  const photos = [
+    {id:'xe1',brand:'FUJIFILM',name:'X-E1',fullName:'FUJIFILM X-E1',accent:'#158358',height:667,window:[157,251,517,382],
+      src:'assets/cam-xe1.webp',thumb:'assets/mini-xe1.webp',
+      credit:{author:'Atorero',license:'CC BY-SA 3.0',file:'Fujifilm-X-E1-back.jpg'}},
+    {id:'ts3',brand:'LUMIX',name:'TS3',fullName:'LUMIX DMC-TS3',accent:'#df552a',height:704,window:[149,154,587,435],
+      src:'assets/cam-ts3.webp',thumb:'assets/mini-ts3.webp',
+      credit:{author:'Maksim Sidorov',license:'CC BY-SA 3.0',file:'Panasonic_Lumix_DMC-TS3_(orange,_back_view).JPG'}},
+    {id:'m10',brand:'LEICA',name:'M10',fullName:'LEICA M10',accent:'#d9232e',height:705,window:[241,310,612,374],
+      src:'assets/cam-m10.webp',thumb:'assets/mini-m10.webp',
+      credit:{author:'BUTTON74',license:'CC BY-SA 4.0',file:'M10_Back.jpg'}},
+    {id:'a7m2',brand:'SONY',name:'α7 II',fullName:'SONY α7 II',lens:'FE 55mm f/1.8 ZA',accent:'#e85a24',height:773,window:[129,355,552,360],
+      src:'assets/cam-a7m2.webp',thumb:'assets/mini-a7m2.webp',
+      credit:{author:'© Roman Eisele',license:'CC BY-SA 4.0',file:'Sony_A7II_(ILCE-7M2)_-_rear_view.jpg'}},
+    {id:'ep1',brand:'OLYMPUS',name:'E-P1',fullName:'OLYMPUS PEN E-P1',accent:'#2c789c',height:688,window:[105,230,582,398],
+      src:'assets/cam-ep1.webp',thumb:'assets/mini-ep1.webp',
+      credit:{author:'Julien Min GONG',license:'CC BY 2.0',file:'Bfishadow_Olympus_E-P1_back.jpg'}},
+    {id:'wx80',brand:'SONY',name:'WX80',fullName:'SONY Cyber-shot DSC-WX80',accent:'#e85a24',height:670,window:[92,182,664,448],
+      src:'assets/cam-wx80.webp',thumb:'assets/mini-wx80.webp',
+      credit:{author:'Potatoman435',license:'CC BY-SA 4.0',file:'Sony_Cyber-Shot_DSC-WX80_Back.jpg'}},
+    {id:'grd2',brand:'RICOH',name:'GRD II',fullName:'RICOH GR DIGITAL II',accent:'#3ca35c',height:596,window:[32,135,542,411],
+      src:'assets/cam-grd2.webp',thumb:'assets/mini-grd2.webp',
+      credit:{author:'Shunsuke Kobayashi',license:'CC BY 2.0',file:'Ricoh_GR_Digital_II_rear.jpg'}},
+    {id:'gh5',brand:'LUMIX',name:'GH5',fullName:'LUMIX DC-GH5',accent:'#df552a',height:476,window:[38,239,346,201],
+      src:'assets/cam-gh5.webp',thumb:'assets/mini-gh5.webp',
+      credit:{author:'Bautsch',license:'CC0',file:'Panasonic.Lumix.DC-GH5.back.jpg'}},
+    {id:'ixus50',brand:'CANON',name:'IXUS 50',fullName:'CANON Digital IXUS 50',accent:'#cc1f26',height:722,window:[62,241,538,400],
+      src:'assets/cam-ixus50.webp',thumb:'assets/mini-ixus50.webp',
+      credit:{author:'Duke of W4',license:'CC BY-SA 3.0',file:'Canon_Digital_IXUS_50_rear.jpg'}},
+    {id:'z6m2',brand:'NIKON',name:'Z 6II',fullName:'NIKON Z 6II',lens:'NIKKOR Z 24-70mm f/4 S',accent:'#d8a33a',height:761,window:[132,364,586,329],
+      src:'assets/cam-z6m2.webp',thumb:'assets/mini-z6m2.webp',
+      credit:{author:'Thilo Parg / Wikimedia Commons',license:'CC BY-SA 4.0',file:'Nikon_Z_6II_4.jpg'}},
+    {id:'em5m2',brand:'OLYMPUS',name:'E-M5 II',fullName:'OLYMPUS OM-D E-M5 II',lens:'M.ZUIKO 12-40mm f/2.8',accent:'#2c789c',height:736,window:[116,266,668,436],
+      src:'assets/cam-em5m2.webp',thumb:'assets/mini-em5m2.webp',
+      credit:{author:'Eric Gaba (Sting)',license:'CC BY-SA 4.0',file:'Olympus_OM-D_E-M5_Mk_II_back.jpg'}},
+    {id:'k7',brand:'PENTAX',name:'K-7',fullName:'PENTAX K-7',accent:'#238667',height:884,window:[119,453,520,367],
+      src:'assets/cam-k7.webp',thumb:'assets/mini-k7.webp',
+      credit:{author:'Christian Fischer',license:'CC BY-SA 3.0',file:'PentaxK7_3.jpg'}},
+    {id:'j25',brand:'FUJIFILM',name:'J25',fullName:'FUJIFILM FinePix J25',accent:'#158358',height:675,window:[66,62,742,556],
+      src:'assets/cam-j25.webp',thumb:'assets/mini-j25.webp',
+      credit:{author:'Simon Speed',license:'CC0',file:'FujifilmJ25Back.JPG'}},
+    {id:'x1',brand:'LEICA',name:'X1',fullName:'LEICA X1',accent:'#d9232e',height:549,window:[204,125,502,350],
+      src:'assets/cam-x1.webp',thumb:'assets/mini-x1.webp',
+      credit:{author:'Almonroth',license:'CC BY-SA 3.0',file:'Leica_X1_back.jpg'}},
+    {id:'f1',brand:'LUMIX',name:'F1',fullName:'LUMIX DMC-F1',accent:'#df552a',height:543,window:[123,188,340,258],
+      src:'assets/cam-f1.webp',thumb:'assets/mini-f1.webp',
+      credit:{author:'Solomon203',license:'CC BY-SA 3.0',file:'Panasonic_Lumix_DMC-F1_back.jpg'}},
+    {id:'5d2',brand:'CANON',name:'5D II',fullName:'CANON EOS 5D Mark II',lens:'EF 50mm f/1.4 USM',accent:'#cc1f26',height:828,window:[155,332,446,345],
+      src:'assets/cam-5d2.webp',thumb:'assets/mini-5d2.webp',
+      credit:{author:'Charles Lanteigne',license:'CC BY-SA 3.0',file:'Canon_EOS_5D_Mark_II_back.jpg'}},
+    {id:'ixus132',brand:'CANON',name:'IXUS 132',fullName:'CANON Digital IXUS 132',accent:'#cc1f26',height:654,window:[63,108,663,499],
+      src:'assets/cam-ixus132.webp',thumb:'assets/mini-ixus132.webp',
+      credit:{author:'Nxr-at',license:'CC BY-SA 4.0',file:'Canon_Digital_IXUS_132_Rear.jpg'}},
+    {id:'z30',brand:'NIKON',name:'Z30',fullName:'NIKON Z30',lens:'NIKKOR Z DX 16-50mm',accent:'#d8a33a',height:777,window:[113,408,610,342],
+      src:'assets/cam-z30.webp',thumb:'assets/mini-z30.webp',
+      credit:{author:'Phiarc',license:'CC BY-SA 4.0',file:'Nikon_Z30_rear.jpg'}},
+    {id:'t33',brand:'SONY',name:'T33',fullName:'SONY Cyber-shot DSC-T33',accent:'#e85a24',height:689,window:[74,133,623,457],
+      src:'assets/cam-t33.webp',thumb:'assets/mini-t33.webp',
+      credit:{author:'DavidIvar',license:'CC BY-SA 4.0',file:'SONY-Cyber-shot-dsc-T33-back.jpg'}},
+    {id:'eos40d',brand:'CANON',name:'EOS 40D',fullName:'CANON EOS 40D',accent:'#cc1f26',height:856,window:[67,365,488,358],
+      src:'assets/cam-eos40d.webp',thumb:'assets/mini-eos40d.webp',
+      credit:{author:'Charles Lanteigne',license:'CC BY-SA 3.0',file:'Canon_EOS_40D_back.jpg'}}
+  ].map(item=>({...item,width:1100}))
+  const collection=[...vectors,...photos]
 
   function find(id){
     if(!id)return collection[0]

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="description" content="用一台虚构相机，收藏两个时刻。FrameBack 是一个在浏览器本地运行的双画面影像拼贴与摄影水印工具。">
+  <meta name="description" content="把两张照片装进同一幅作品。用实拍机背或插画相机合成双景照片，浏览器本地处理，支持离线导出。">
   <title>FrameBack · 双景照相馆</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' fill='%23202524' rx='9'/%3E%3Cpath d='M9 27V10H27M9 19H18' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Ccircle cx='24' cy='23' r='5' fill='%23ff6238'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="app/studio.css">
@@ -17,6 +17,8 @@
     <symbol id="palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></symbol>
     <symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-3 2-2a4.25 4.25 0 0 1 6 6l-3 3m-5 5-2 2a4.25 4.25 0 0 1-6-6l3-3"/></symbol>
     <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M4 15v5h5"/></symbol>
+    <symbol id="tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4m-4 4v2"/></symbol>
   </svg>
   <header>
@@ -113,19 +115,46 @@
     </aside>
     <article aria-label="作品预览">
       <div class="bench">
-        <div class="status"><span id="dimensions"></span><span id="current"></span><div class="spacer"></div><button id="enlarge" class="icon" aria-label="放大预览" title="放大预览"><svg><use href="#full"/></svg></button></div>
+        <div class="status">
+          <span id="dimensions"></span><span id="current"></span><div class="spacer"></div>
+          <button class="text" id="copy" title="复制构图配方链接，不含照片" aria-label="复制配方链接"><svg><use href="#link"/></svg><span>复制配方链接</span></button>
+          <button id="enlarge" class="icon" aria-label="放大预览" title="放大预览"><svg><use href="#full"/></svg></button>
+        </div>
         <div id="mat"><canvas id="printout" width="800" height="1000" aria-label="双景作品，拖动照片调整位置"></canvas></div>
         <span class="tip">拖动调整位置 · 滚轮或双指缩放 · 双击复位</span>
       </div>
       <div class="rack">
-        <div class="heading"><h2>选择机身</h2><button class="text" id="copy" title="复制包含机身、版式、水印与滤镜的构图配方链接（不含照片）"><svg><use href="#link"/></svg>复制配方链接</button></div>
-        <div id="bodies" role="group" aria-label="可用机身">
-          <button id="custom" title="导入自己的机背图，建议使用透明背景的 PNG"><svg><use href="#plus"/></svg>自定义</button>
+        <div class="heading">
+          <h2>选择机身</h2>
+          <div id="kinds" role="group" aria-label="机身类型">
+            <button data-kind="photo">实拍 <small></small></button>
+            <button data-kind="vector">插画 <small></small></button>
+          </div>
+          <button class="text" id="custom" title="导入自己的机背图，建议使用透明背景的 PNG"><svg><use href="#plus"/></svg>自定义</button>
+          <div class="spacer"></div>
+          <button id="try-all" aria-haspopup="dialog"><svg><use href="#tiles"/></svg>试机墙</button>
+          <button id="rack-prev" class="icon" aria-label="向前浏览机身"><svg class="flip"><use href="#next"/></svg></button>
+          <button id="rack-next" class="icon" aria-label="向后浏览机身"><svg><use href="#next"/></svg></button>
         </div>
+        <div id="bodies" role="group" aria-label="可用机身"></div>
         <input type="file" hidden accept="image/png,image/webp,image/jpeg" id="camera">
       </div>
     </article>
   </main>
+  <dialog id="wall" aria-labelledby="wall-title">
+    <div class="heading">
+      <h2 id="wall-title">试机墙</h2>
+      <div class="choices" id="wall-view" role="group" aria-label="试机预览">
+        <button data-view="body" aria-pressed="true">看机背</button>
+        <button data-view="print" aria-pressed="false">看成片</button>
+      </div>
+      <div class="spacer"></div>
+      <select id="wall-brand" aria-label="按品牌筛选"><option value="">全部品牌</option></select>
+      <button class="close icon" aria-label="关闭试机墙">×</button>
+    </div>
+    <div id="proofs" role="group" aria-label="选择机身应用到作品"></div>
+    <p id="wall-hint" role="status"></p>
+  </dialog>
   <dialog id="viewer" aria-label="大图预览">
     <button class="close icon" aria-label="关闭预览">×</button>
     <canvas id="large"></canvas>
@@ -137,6 +166,11 @@
     </div>
     <label class="row">导出尺寸<select id="width"><option value="1080"></option><option value="2048" selected></option><option value="3200"></option></select></label>
     <p id="save-hint"></p>
+    <details id="credits" hidden>
+      <summary>素材署名</summary>
+      <div id="sources"></div>
+      <button class="text" id="copy-credits">复制署名与来源</button>
+    </details>
     <button id="create" class="primary">生成作品</button>
     <div id="result" hidden>
       <img id="output" alt="作品，长按保存" hidden>
@@ -151,6 +185,7 @@
   <script src="app/session.js"></script>
   <script src="app/metadata.js"></script>
   <script src="app/paint.js"></script>
+  <script src="app/rack.js"></script>
   <script src="app/output.js"></script>
   <script src="app/editor.js"></script>
 </body>

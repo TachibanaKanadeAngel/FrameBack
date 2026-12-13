@@ -3,13 +3,12 @@
   const byId=id=>document.getElementById(id)
   const all=selector=>Array.from(document.querySelectorAll(selector))
   const canvas=byId('printout'),mat=byId('mat')
-  const models=FrameModels.collection
   const params=new URLSearchParams(location.search)
-  const first=FrameModels.find(params.get('cam'))
+  const first=FrameModels.find(params.get('cam')||'xe1')
   const targets={lcd:'屏中照',main:'主照片',body:'机身'}
   const undo=[],redo=[]
-  let s,examples,paris=null,target='lcd',placement,request,timer,slot='main',importTicket=0,bodyTicket=0
-  let highlight=null,highlightTimer=null,lastSwatchPair='',persistPrefs=true,lastPrefs=''
+  let s,syncRack,examples,paris=null,target='lcd',placement,request,timer,slot='main',importTicket=0,bodyTicket=0
+  let highlight=null,highlightTimer=null,swatchLcd,swatchMain,persistPrefs=true,lastPrefs=''
 
   try{
     const savedTheme=localStorage.getItem('frameback-theme')
@@ -41,6 +40,7 @@
   function travel(from,to){
     if(!s || !from.length)return
     ++importTicket
+    cancelBodyLoad()
     to.push(duplicate())
     s=from.pop()
     sync()
@@ -100,9 +100,9 @@
   function renderSwatches(){
     const lcd=(s.pair?s.photos.lcd:s.photos.main).image
     const main=s.photos.main.image
-    const key=(lcd.src||'')+'|'+(main.src||'')
-    if(key===lastSwatchPair)return
-    lastSwatchPair=key
+    if(lcd===swatchLcd&&main===swatchMain)return
+    swatchLcd=lcd
+    swatchMain=main
     const host=byId('swatches')
     host.textContent=''
     for(const hex of Paper.palette(lcd,main)){
@@ -228,7 +228,7 @@
     const custom=!!s.model.custom
     byId('calibration').hidden=!custom
     byId('copy').hidden=custom||location.protocol==='file:'
-    for(const btn of all('#bodies button'))btn.setAttribute('aria-pressed',btn.dataset.model===s.model.id)
+    syncRack()
     if(custom){
       for(const input of all('[data-edge]')){
         const i=Number(input.dataset.edge)
@@ -319,7 +319,10 @@
         btn.disabled=true
         try{
           const [dawn,night]=await Promise.all([loadImage('assets/eiffel-dawn.jpg'),loadImage('assets/eiffel-night.jpg')])
-          paris={lcd:{image:dawn,info:'',meta:PhotoMeta.empty()},main:{image:night,info:'',meta:PhotoMeta.empty()}}
+          paris={
+            lcd:{image:dawn,info:'',meta:PhotoMeta.empty(),credit:{author:'Tristan Nitot',license:'CC BY-SA 3.0',file:'Eiffel_tower_at_dawn_horizontal.jpg'}},
+            main:{image:night,info:'',meta:PhotoMeta.empty(),credit:{author:'Getfunky Paris',license:'CC BY 2.0',file:'Eiffel_Tower_and_Pont_Alexandre_III_at_night.jpg'}}
+          }
         }catch(error){
           notice(error.message)
           return
@@ -381,51 +384,36 @@
 
   async function ensureModel(item){
     if(!item?.src || item.image)return item
-    const img=await loadImage(item.src)
-    item.image=img
+    item.image=await loadImage(item.src)
     return item
   }
-  function fillRack(){
-    byId('custom').dataset.model='custom'
-    for(const item of models){
-      const button=document.createElement('button')
-      button.dataset.model=item.id
-      if(item.src){
-        const img=document.createElement('img')
-        img.src=item.src
-        img.alt=''
-        img.loading='lazy'
-        const badge=document.createElement('span')
-        badge.className='badge'
-        badge.textContent='实拍'
-        button.title='实拍机背 · '+item.fullName+(item.lens?' · '+item.lens:'')
-        button.append(img,document.createTextNode(item.name),badge)
-      }else{
-        const c=Paper.surface(208,144)
-        const g=c.getContext('2d')
-        const k=Math.min(204/item.width,140/item.height)
-        g.translate((208-k*item.width)/2,(144-k*item.height)/2)
-        g.scale(k,k)
-        FrameModels.draw(g,item)
-        button.title=item.fullName+(item.lens?' · '+item.lens:'')
-        button.append(c,document.createTextNode(item.name))
+  function cancelBodyLoad(){
+    ++bodyTicket
+    byId('export').disabled=false
+  }
+  async function chooseModel(item){
+    cancelBodyLoad()
+    if(s.model===item)return true
+    const ticket=bodyTicket
+    byId('export').disabled=true
+    try{
+      await ensureModel(item)
+    }catch{
+      if(ticket===bodyTicket){
+        const message=item.fullName+' 加载失败，请重试或换一款机身'
+        if(byId('wall').open)byId('wall-hint').textContent=message
+        else notice(message)
       }
-      button.onclick=async()=>{
-        if(s.model===item)return
-        const ticket=++bodyTicket
-        if(item.src && !item.image){
-          button.disabled=true
-          try{await ensureModel(item)}
-          catch(error){notice(error.message);return}
-          finally{button.disabled=false}
-        }
-        if(ticket!==bodyTicket)return
-        savePoint()
-        s.model=item
-        select('body',true);sync()
-      }
-      byId('bodies').insertBefore(button,byId('custom'))
+      return false
+    }finally{
+      if(ticket===bodyTicket)byId('export').disabled=false
     }
+    if(ticket!==bodyTicket)return false
+    savePoint()
+    s.model=item
+    select('body',true)
+    sync()
+    return true
   }
 
   async function loadImage(src){
@@ -478,7 +466,7 @@
       const [a,b]=loaded
       savePoint()
       if(key==='body'){
-        ++bodyTicket
+        cancelBodyLoad()
         const {width,height}=a.image
         const m={...a,width,height,name:'自定义',id:'custom',custom:true}
         s.model={...m,window:Framing.calibrate([10,29,56,57],m)}
@@ -608,11 +596,17 @@
     }
   }
   async function start(){
-    const [lcd,main]=await Promise.all([loadImage('assets/sunset.jpg'),loadImage('assets/moonrise.jpg'),ensureModel(first)])
+    const [lcd,main,model]=await Promise.all([
+      loadImage('assets/sunset.jpg'),loadImage('assets/moonrise.jpg'),
+      ensureModel(first).catch(()=>{
+        notice(first.fullName+' 加载失败，已切换到插画机身')
+        return FrameModels.find('x100vi')
+      })
+    ])
     examples={lcd:{image:lcd,info:'',meta:PhotoMeta.empty()},main:{image:main,info:'',meta:PhotoMeta.empty()}}
-    s=Session.newState(examples,first)
+    s=Session.newState(examples,model)
     applyPrefsAndRecipe(s)
-    fillRack()
+    syncRack=CameraRack.connect(()=>s,loadImage,chooseModel,cancelBodyLoad)
     connectControls()
     fileEvents()
     gestures()

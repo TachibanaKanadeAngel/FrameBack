@@ -164,14 +164,14 @@ const Paper = (()=>{
   function drawHud(g,r,s){
     const lcdPhoto=s.pair?s.photos.lcd:s.photos.main
     const meta=lcdPhoto?.meta
-    const barH=Math.max(12,r.h*.135)
+    const barH=r.h*.135
     const y0=r.y+r.h-barH
     const scrim=g.createLinearGradient(0,y0-barH*.35,0,r.y+r.h)
     scrim.addColorStop(0,'rgba(0,0,0,0)')
     scrim.addColorStop(1,'rgba(0,0,0,.68)')
     g.fillStyle=scrim
     g.fillRect(r.x,y0-barH*.35,r.w,barH*1.35)
-    const fs=Math.max(7,Math.min(barH*.44,r.w*.036))
+    const fs=Math.min(barH*.44,r.w*.036)
     const cy=r.y+r.h-barH*.46
     const pad=r.w*.038
     g.textBaseline='middle'
@@ -180,7 +180,7 @@ const Paper = (()=>{
     const tag='AF-S'
     const tw=g.measureText(tag).width+fs*.75
     g.strokeStyle='rgba(255,255,255,.68)'
-    g.lineWidth=Math.max(.8,fs*.08)
+    g.lineWidth=fs*.08
     g.beginPath()
     g.roundRect(r.x+pad,cy-fs*.62,tw,fs*1.24,fs*.22)
     g.stroke()
@@ -218,7 +218,7 @@ const Paper = (()=>{
         const tx=cx+(i/4)*span*.4
         const tall=i%2===0?fs*.38:fs*.22
         g.fillStyle=i===0?'#ff865c':'rgba(255,255,255,.7)'
-        g.fillRect(tx-fs*.04,cy-tall/2+fs*.14,Math.max(1,fs*.08),tall)
+        g.fillRect(tx-fs*.04,cy-tall/2+fs*.14,fs*.08,tall)
       }
     }
   }
@@ -440,7 +440,7 @@ const Paper = (()=>{
 
     if(wm==='film'){
       const w=r.x*2+r.w,h=r.y+r.h+footer+margin
-      const spH=Math.max(8,header*.42),spW=spH*1.32,step=spW*2.25
+      const spH=header*.42,spW=spH*1.32,step=spW*2.25
       const count=Math.max(4,Math.floor((w-margin*2)/step))
       const startX=(w-(count-1)*step-spW)/2
       g.fillStyle='#27282b'
@@ -452,7 +452,7 @@ const Paper = (()=>{
       g.fillStyle='#e7a44c'
       g.textBaseline='middle'
       const topTextY=margin*.55+spH+header*.34
-      g.font='600 '+header*.28+'px '+mono
+      g.font='600 '+header*.28+'px '+mono+', "Microsoft YaHei", sans-serif'
       g.textAlign='left'
       g.fillText('▶ FRAMEBACK 400   ·   36A',r.x,topTextY,r.w*.5)
       g.textAlign='right'
@@ -616,5 +616,15 @@ const Paper = (()=>{
     }
     return p
   }
-  return {draw,surface,exposure,palette}
+  // Show the whole camera upright, independent of its position on the print.
+  function previewBody(canvas,model,lcd,look){
+    const s={model,layout:'float',rotate:'flat',watermark:'none',inset:Session.fresh(),
+      lcd:Session.fresh(),fit:'cover',look,gloss:true}
+    const {width,height}=canvas
+    const g=canvas.getContext('2d')
+    g.clearRect(0,0,width,height)
+    g.imageSmoothingQuality='high'
+    camera(g,Framing.place(s,width,height),s,lcd,null)
+  }
+  return {draw,surface,exposure,palette,previewBody}
 })()
