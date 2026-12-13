@@ -5,10 +5,17 @@
   const canvas=byId('printout'),mat=byId('mat')
   const models=FrameModels.collection
   const params=new URLSearchParams(location.search)
-  const first=models.find(item=>item.id===params.get('cam'))||models[0]
+  const first=FrameModels.find(params.get('cam'))
   const targets={lcd:'屏中照',main:'主照片',body:'机身'}
   const undo=[],redo=[]
-  let s,examples,target='lcd',placement,request,timer,slot='main',importTicket=0
+  let s,examples,paris=null,target='lcd',placement,request,timer,slot='main',importTicket=0
+  let highlight=null,highlightTimer=null,lastSwatchPair='',persistPrefs=true,lastPrefs=''
+
+  try{
+    const savedTheme=localStorage.getItem('frameback-theme')
+    if(['paper','night','mist'].includes(savedTheme))document.documentElement.dataset.theme=savedTheme
+  }catch{}
+
   function notice(message){
     clearTimeout(timer)
     byId('notice').textContent=message
@@ -25,6 +32,7 @@
     byId('future').disabled=!redo.length
   }
   function savePoint(){
+    persistPrefs=true
     undo.push(duplicate())
     if(undo.length>32)undo.shift()
     redo.length=0
@@ -44,17 +52,31 @@
     s[layer(key)]=key==='body'?Session.bodyView(s.layout):Session.fresh()
     if(key==='lcd')s.focus={x:.5,y:.5}
   }
+  function flashLayer(key){
+    cancelAnimationFrame(highlightTimer)
+    const start=performance.now()
+    function step(now){
+      const elapsed=now-start
+      const alpha=Math.max(0,1-elapsed/460)
+      highlight=alpha>.01?{key,alpha:alpha*.85}:null
+      queue()
+      if(highlight)highlightTimer=requestAnimationFrame(step)
+    }
+    highlight={key,alpha:.85}
+    queue()
+    highlightTimer=requestAnimationFrame(step)
+  }
   function render(){
     request=null
     const [w,h]=Framing.size(s,1000)
     if(canvas.width!==w)canvas.width=w
     if(canvas.height!==h)canvas.height=h
-    const width=Math.min(mat.clientWidth-24,mat.clientHeight*w/h)
+    const width=Math.min(mat.clientWidth-24,(mat.clientHeight-16)*w/h)
     if(width>0){
       canvas.style.width=width+'px'
       canvas.style.height=width*h/w+'px'
     }
-    placement=Paper.draw(canvas,s)
+    placement=Paper.draw(canvas,s,null,highlight)
   }
   function queue(){
     if(s && !request)request=requestAnimationFrame(render)
@@ -63,7 +85,7 @@
     input.value=value
     input.nextElementSibling.textContent=input.value+'%'
   }
-  function select(key){
+  function select(key,shouldFlash=false){
     target=key
     const zoom=byId('zoom')
     zoom.min=key==='body'?30:100
@@ -73,16 +95,120 @@
     meter(byId('offsetY'),Math.round(s[layer(key)].y*100))
     byId('current').textContent='正在调整 · '+targets[target]
     for(const button of all('#target button'))button.setAttribute('aria-pressed',button.dataset.value===key)
+    if(shouldFlash)flashLayer(key)
+  }
+  function renderSwatches(){
+    const lcd=(s.pair?s.photos.lcd:s.photos.main).image
+    const main=s.photos.main.image
+    const key=(lcd.src||'')+'|'+(main.src||'')
+    if(key===lastSwatchPair)return
+    lastSwatchPair=key
+    const host=byId('swatches')
+    host.textContent=''
+    for(const hex of Paper.palette(lcd,main)){
+      const btn=document.createElement('button')
+      btn.type='button'
+      btn.className='swatch'
+      btn.style.background=hex
+      btn.title='应用吸色 '+hex+' 作为纯色底图'
+      btn.setAttribute('aria-label','应用底色 '+hex)
+      btn.onclick=()=>{
+        savePoint()
+        s.backdrop='solid'
+        s.color=hex
+        sync()
+        notice('已切换为照片提取色 '+hex)
+      }
+      host.append(btn)
+    }
+  }
+  function describeMeta(){
+    const mainM=s.photos.main.meta||PhotoMeta.empty()
+    const lcdM=(s.pair?s.photos.lcd:s.photos.main).meta||PhotoMeta.empty()
+    const active=s.wmSource==='lcd'?lcdM:mainM
+    const fallbackCam=s.model.fullName||s.model.name
+    byId('wm-camera').placeholder=s.wmSource==='body'?`当前机身：${fallbackCam}`:(active.camera?`自动识别：${active.camera}`:`跟随机身：${fallbackCam}`)
+    byId('wm-meta').placeholder=active.exposure?`自动识别：${active.exposure}`:'自动识别焦距/光圈/快门/ISO'
+    const lines=[]
+    if(active.camera)lines.push('机身 · '+active.camera+(active.lens?' / '+active.lens:''))
+    if(active.exposure)lines.push('曝光 · '+active.exposure+(active.ev!=null&&Math.abs(active.ev)>=.05?` · ${active.ev>0?'+':''}${active.ev.toFixed(1)} EV`:''))
+    if(active.takenAt)lines.push('时间 · '+active.takenAt.full)
+    const gap=s.pair?PhotoMeta.gap(lcdM,mainM):null
+    if(gap)lines.push('双景 · '+gap.label)
+    byId('metadata').textContent=lines.length?lines.join('\n'):'未读到原相机 EXIF，水印将显示机身名，也可在上方手动填写。'
+    const bar=byId('moment-bar')
+    if(gap){
+      byId('moment-text').textContent=gap.label
+      bar.hidden=false
+    }else{
+      bar.hidden=true
+    }
+  }
+  const prefKeys=['layout','ratio','rotate','watermark','wmSource','exif','wmDate','paletteStrip','hud','shadow','gloss','look','lookScope']
+  function savePrefs(){
+    if(!persistPrefs)return
+    try{
+      const data={}
+      for(const k of prefKeys)data[k]=s[k]
+      const json=JSON.stringify(data)
+      if(json===lastPrefs)return
+      lastPrefs=json
+      localStorage.setItem('frameback-prefs',json)
+    }catch{}
+  }
+  function applyPrefsAndRecipe(state){
+    const allow={
+      layout:['stack','side','float'],
+      rotate:['auto','flat','vertical'],
+      watermark:['classic','studio','film','overlay','none'],
+      look:['none','warm','cool','mono','airy'],
+      lookScope:['lcd','all'],
+      wmSource:['main','lcd','body','pair']
+    }
+    const ratios=[0,1,0.8,0.75,0.5625,1.5,16/9]
+    const matchRatio=v=>Number.isFinite(v)?ratios.find(x=>Math.abs(x-v)<1e-3):undefined
+    const recipeParams=['layout','wm','ratio','rotate','look','scope','source','hud','palette','exif','date']
+    const hasRecipe=recipeParams.some(p=>params.has(p))
+    persistPrefs=!hasRecipe
+    if(!hasRecipe){
+      try{
+        const saved=JSON.parse(localStorage.getItem('frameback-prefs')||'null')
+        if(saved && typeof saved==='object'){
+          for(const k of prefKeys){
+            if(!(k in saved))continue
+            if(allow[k]){if(allow[k].includes(saved[k]))state[k]=saved[k]}
+            else if(k==='ratio'){const m=matchRatio(Number(saved.ratio));if(m!==undefined)state.ratio=m}
+            else if(typeof saved[k]==='boolean')state[k]=saved[k]
+          }
+        }
+      }catch{}
+    }
+    const map={layout:'layout',rotate:'rotate',wm:'watermark',look:'look',scope:'lookScope',source:'wmSource'}
+    for(const [param,key] of Object.entries(map)){
+      const v=params.get(param)
+      if(v && allow[key].includes(v))state[key]=v
+    }
+    const rawRatio=params.get('ratio')
+    if(rawRatio!==null && rawRatio!==''){
+      const matched=matchRatio(Number(rawRatio))
+      if(matched!==undefined)state.ratio=matched
+    }
+    if(params.has('hud'))state.hud=params.get('hud')!=='0'
+    if(params.has('palette'))state.paletteStrip=params.get('palette')==='1'
+    if(params.has('exif'))state.exif=params.get('exif')!=='0'
+    if(params.has('date'))state.wmDate=params.get('date')!=='0'
+    state.border=state.watermark!=='none'&&state.watermark!=='overlay'
   }
   function sync(immediate=false){
+    savePrefs()
     historyButtons()
     for(const el of all('[data-field]')){
       const key=el.dataset.field
-      if(el.type==='checkbox')el.checked=s[key]
+      if(el.type==='checkbox')el.checked=!!s[key]
       else if(el.type==='range')meter(el,Math.round(s[key]*el.dataset.unit))
-      else if(el.value!==String(s[key]))el.value=s[key]
+      else if(el.value!==String(s[key]??''))el.value=s[key]??''
     }
-    for(const group of all('[data-for="layout"],[data-for="rotate"]')){
+    for(const group of all('[data-for="layout"],[data-for="rotate"],[data-for="watermark"],[data-for="lookScope"]')){
       for(const button of group.children)button.setAttribute('aria-pressed',s[group.dataset.for]===button.dataset.value)
     }
     for(const key of ['lcd','main']){
@@ -93,8 +219,8 @@
     byId('same').checked=!s.pair
     byId('exchange').disabled=!s.pair
     byId('choose-lcd').classList.toggle('related',!s.pair)
-    byId('metadata').textContent=s.photos.main.info||'未读到曝光参数，题签将显示机身别名。'
-    byId('print').hidden=!s.border
+    byId('print').hidden=s.watermark==='none'
+    byId('look-scope-row').hidden=s.look==='none'
     byId('background').hidden=byId('split-row').hidden=s.layout==='float'
     byId('tint').hidden=s.backdrop!=='solid'
     byId('haze').hidden=s.backdrop==='solid'
@@ -109,6 +235,8 @@
         meter(input,+(100*s.model.window[i]/(i%2?s.model.height:s.model.width)).toFixed(1))
       }
     }
+    describeMeta()
+    renderSwatches()
     select(target)
     if(immediate)render()
     else queue()
@@ -150,14 +278,15 @@
         sync()
       }
     }
-    for(const field of ['layout','rotate','target']){
+    for(const field of ['layout','rotate','target','watermark','lookScope']){
       for(const btn of all('[data-for="'+field+'"] button')){
         btn.onclick=()=>{
           const value=btn.dataset.value
-          if(field==='target'){select(value);return}
+          if(field==='target'){select(value,true);return}
           if(value===s[field])return
           savePoint()
           s[field]=value
+          if(field==='watermark')s.border=value!=='none'&&value!=='overlay'
           sync()
         }
       }
@@ -169,10 +298,38 @@
       s.photos={lcd:s.photos.main,main:s.photos.lcd}
       reset('main');reset('lcd');sync()
     }
+    byId('use-moment').onclick=()=>{
+      const gap=s.pair?PhotoMeta.gap(s.photos.lcd.meta,s.photos.main.meta):null
+      if(!gap)return
+      savePoint()
+      s.caption=gap.label
+      sync()
+      notice('已将双时刻跨度填入作品标题')
+    }
     byId('demo').onclick=()=>{
       ++importTicket
       savePoint()
       s.photos=examples;s.pair=true;s.caption='日落与月升'
+      reset('main');reset('lcd');sync()
+    }
+    byId('paris').onclick=async()=>{
+      const btn=byId('paris')
+      const ticket=++importTicket
+      if(!paris){
+        btn.disabled=true
+        try{
+          const [dawn,night]=await Promise.all([loadImage('assets/eiffel-dawn.jpg'),loadImage('assets/eiffel-night.jpg')])
+          paris={lcd:{image:dawn,info:'',meta:PhotoMeta.empty()},main:{image:night,info:'',meta:PhotoMeta.empty()}}
+        }catch(error){
+          notice(error.message)
+          return
+        }finally{
+          btn.disabled=false
+        }
+      }
+      if(ticket!==importTicket)return
+      savePoint()
+      s.photos=paris;s.pair=true;s.caption='巴黎 · 两个时刻'
       reset('main');reset('lcd');sync()
     }
     byId('past').onclick=()=>travel(undo,redo)
@@ -186,7 +343,9 @@
     })
     byId('theme').onclick=()=>{
       const themes=['paper','night','mist'],root=document.documentElement
-      root.dataset.theme=themes[(themes.indexOf(root.dataset.theme||'paper')+1)%3]
+      const next=themes[(themes.indexOf(root.dataset.theme||'paper')+1)%3]
+      root.dataset.theme=next
+      try{localStorage.setItem('frameback-theme',next)}catch{}
     }
     byId('enlarge').onclick=()=>{
       const big=byId('large')
@@ -200,10 +359,23 @@
       const url=new URL(location.href)
       url.hash='';url.search=''
       url.searchParams.set('cam',s.model.id)
+      url.searchParams.set('layout',s.layout)
+      if(s.ratio)url.searchParams.set('ratio',String(+s.ratio.toFixed(4)))
+      if(s.rotate!=='auto')url.searchParams.set('rotate',s.rotate)
+      url.searchParams.set('wm',s.watermark)
+      if(s.wmSource!=='main')url.searchParams.set('source',s.wmSource)
+      if(!s.exif)url.searchParams.set('exif','0')
+      if(!s.wmDate)url.searchParams.set('date','0')
+      if(s.look!=='none'){
+        url.searchParams.set('look',s.look)
+        if(s.lookScope!=='lcd')url.searchParams.set('scope',s.lookScope)
+      }
+      if(!s.hud)url.searchParams.set('hud','0')
+      if(s.paletteStrip)url.searchParams.set('palette','1')
       try{
         await navigator.clipboard.writeText(url.href)
-        notice('已复制机身链接，链接中没有照片')
-      }catch{window.prompt('复制机身链接',url.href)}
+        notice('已复制构图配方链接（含机身、版式与滤镜，不含照片）')
+      }catch{window.prompt('复制构图配方链接',url.href)}
     }
   }
 
@@ -218,12 +390,13 @@
       g.translate((208-k*item.width)/2,(144-k*item.height)/2)
       g.scale(k,k)
       FrameModels.draw(g,item)
+      button.title=item.fullName+(item.lens?' · '+item.lens:'')
       button.append(c,document.createTextNode(item.name))
       button.onclick=()=>{
         if(s.model===item)return
         savePoint()
         s.model=item
-        select('body');sync()
+        select('body',true);sync()
       }
       byId('bodies').insertBefore(button,byId('custom'))
     }
@@ -242,8 +415,9 @@
     if(!/^image\/(jpeg|png|webp|avif)$/i.test(file.type))throw new Error('请选择 JPEG、PNG、WebP 或 AVIF 图片')
     const url=URL.createObjectURL(file)
     try{
-      const [image,meta]=await Promise.all([loadImage(url),file.slice(0,512*1024).arrayBuffer()])
-      return {image,info:exposureInfo(meta),url}
+      const [image,buf]=await Promise.all([loadImage(url),file.slice(0,512*1024).arrayBuffer()])
+      const meta=PhotoMeta.read(buf)
+      return {image,info:meta.exposure,meta,url}
     }catch(error){URL.revokeObjectURL(url);throw error}
   }
   const live=new Set()
@@ -290,10 +464,14 @@
         if(s.caption==='日落与月升')s.caption=''
         reset(key)
         if(b||!s.pair){reset('lcd');reset('main')}
+        const detected=loaded.find(x=>x.meta?.camera||x.meta?.exposure)
+        const gap=s.pair?PhotoMeta.gap(s.photos.lcd.meta,s.photos.main.meta):null
+        if(gap)notice('已识别双时刻：'+gap.label)
+        else if(detected?.meta?.camera)notice('已识别相机：'+detected.meta.camera)
       }
       for(const photo of loaded)live.add(photo.url)
       disposeOld()
-      select(key);sync()
+      select(key,true);sync()
     }catch(error){notice(error.message)}
     finally{
       for(const photo of loaded)if(!live.has(photo.url))URL.revokeObjectURL(photo.url)
@@ -342,7 +520,7 @@
       if(!points.size){
         const key=Framing.hit(placement,at.x,at.y)
         if(!key)return
-        select(key)
+        select(key,true)
         changed=false
         start=at
       }
@@ -399,13 +577,14 @@
     }
     canvas.ondblclick=e=>{
       const {x,y}=locate(e),key=Framing.hit(placement,x,y)
-      if(key){savePoint();reset(key);select(key);sync()}
+      if(key){savePoint();reset(key);select(key,true);sync()}
     }
   }
   async function start(){
     const [lcd,main]=await Promise.all([loadImage('assets/sunset.jpg'),loadImage('assets/moonrise.jpg')])
-    examples={lcd:{image:lcd,info:''},main:{image:main,info:''}}
+    examples={lcd:{image:lcd,info:'',meta:PhotoMeta.empty()},main:{image:main,info:'',meta:PhotoMeta.empty()}}
     s=Session.newState(examples,first)
+    applyPrefsAndRecipe(s)
     fillRack()
     connectControls()
     fileEvents()
@@ -420,5 +599,4 @@
     byId('notice').hidden=false
     byId('notice').textContent='启动失败。'+error.message
     console.error(error)
-  })
-})()
+  })})()

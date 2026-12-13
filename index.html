@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="description" content="用一台虚构相机，收藏两个时刻。FrameBack 是一个在浏览器本地运行的双画面影像拼贴工具。">
+  <meta name="description" content="用一台虚构相机，收藏两个时刻。FrameBack 是一个在浏览器本地运行的双画面影像拼贴与摄影水印工具。">
   <title>FrameBack · 双景照相馆</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' fill='%23202524' rx='9'/%3E%3Cpath d='M9 27V10H27M9 19H18' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Ccircle cx='24' cy='23' r='5' fill='%23ff6238'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="app/studio.css">
@@ -34,12 +34,13 @@
   <main>
     <aside aria-label="创作设置">
       <section>
-        <div class="heading"><h2>选取照片</h2><button id="demo" class="text">恢复样片</button></div>
+        <div class="heading"><h2>选取照片</h2><button id="demo" class="text">恢复样片</button><button id="paris" class="text" title="载入埃菲尔铁塔的黎明与夜色">巴黎双景</button></div>
         <div class="inputs">
           <button id="choose-lcd" class="slot"><img id="thumb-lcd" alt=""><span>屏中照 <svg><use href="#plus"/></svg></span></button>
           <button id="exchange" class="icon" title="交换照片" aria-label="交换照片"><svg><use href="#swap"/></svg></button>
           <button id="choose-main" class="slot"><img id="thumb-main" alt=""><span>主照片 <svg><use href="#plus"/></svg></span></button>
         </div>
+        <div id="moment-bar" class="moment" hidden><span id="moment-text"></span><button id="use-moment" class="text">填入题签</button></div>
         <label class="row switch">两处使用同一张照片<input type="checkbox" id="same"></label>
         <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" id="file">
       </section>
@@ -71,29 +72,44 @@
         <label class="row">宽度<input type="range" min="3" max="100" step=".1" data-edge="2"><output></output></label>
         <label class="row">高度<input type="range" min="3" max="100" step=".1" data-edge="3"><output></output></label>
       </details>
+      <details open>
+        <summary>相纸与水印</summary>
+        <div class="choices wm-styles" data-for="watermark" role="group" aria-label="水印版式">
+          <button data-value="classic">相纸</button>
+          <button data-value="studio">暗房</button>
+          <button data-value="film">胶片</button>
+          <button data-value="overlay">浮印</button>
+          <button data-value="none">无</button>
+        </div>
+        <div id="print">
+          <input type="text" maxlength="36" data-field="caption" aria-label="作品标题" placeholder="作品标题">
+          <label class="row">参数来源<select data-field="wmSource"><option value="main">主照片（无则跟随机身）</option><option value="lcd">屏中照（无则跟随机身）</option><option value="body">跟随当前机身</option><option value="pair">双图对比</option></select></label>
+          <input type="text" maxlength="36" id="wm-camera" data-field="wmCamera" aria-label="相机型号水印" placeholder="自动识别原相机型号（可手填）">
+          <input type="text" maxlength="48" id="wm-meta" data-field="wmMeta" aria-label="曝光参数水印" placeholder="自动识别焦距/光圈/快门/ISO">
+          <label class="row switch">显示曝光参数<input type="checkbox" data-field="exif"></label>
+          <label class="row switch">显示拍摄时间 / 双时刻跨度<input type="checkbox" data-field="wmDate"></label>
+          <label class="row switch">印出双图提取色卡<input type="checkbox" data-field="paletteStrip"></label>
+          <div id="metadata" class="exif-card"></div>
+        </div>
+      </details>
       <details>
-        <summary>光影与质感</summary>
+        <summary>光影与色调</summary>
+        <label class="row">胶片色调<select data-field="look"><option value="none">原色直出</option><option value="warm">暖阳胶片</option><option value="cool">冷调蓝调</option><option value="mono">黑白银盐</option><option value="airy">日系空气</option></select></label>
+        <div class="row" id="look-scope-row">色调范围<div class="choices" data-for="lookScope" role="group" aria-label="色调范围"><button data-value="lcd">仅屏中照</button><button data-value="all">全局统一</button></div></div>
         <div id="background">
           <label class="row">底图<select data-field="backdrop"><option value="lcd">屏中照</option><option value="main">主照片</option><option value="solid">纯色</option></select></label>
           <label class="row" id="tint">底色<input type="color" data-field="color"></label>
+          <div class="row">画面吸色<div id="swatches" class="swatches" role="group" aria-label="从照片提取的配色"></div></div>
           <label class="row" id="haze">虚化<input type="range" min="0" max="100" data-field="blur" data-unit="100"><output></output></label>
           <label class="row switch">底图颗粒<input type="checkbox" data-field="grain"></label>
           <label class="row switch">柔化接缝<input type="checkbox" data-field="soft"></label>
         </div>
+        <label class="row switch">机背取景器参数（LCD HUD）<input type="checkbox" data-field="hud"></label>
         <label class="row switch">机身投影<input type="checkbox" data-field="shadow"></label>
         <label class="row switch">玻璃反光<input type="checkbox" data-field="gloss"></label>
         <label class="row switch">屏幕网格与点按对焦<input type="checkbox" data-field="grid"></label>
       </details>
-      <details>
-        <summary>相纸与题签</summary>
-        <label class="row switch">相纸白边和题签<input type="checkbox" data-field="border"></label>
-        <div id="print">
-          <input type="text" maxlength="32" data-field="caption" aria-label="作品标题" placeholder="作品标题">
-          <label class="row switch">显示主照片曝光参数<input type="checkbox" data-field="exif"></label>
-          <p id="metadata"></p>
-        </div>
-      </details>
-      <p class="private"><svg><use href="#lock"/></svg>所有照片仅在本机处理</p>
+      <p class="private"><svg><use href="#lock"/></svg>所有照片仅在本机处理，导出不带 GPS</p>
     </aside>
     <article aria-label="作品预览">
       <div class="bench">
@@ -102,7 +118,7 @@
         <span class="tip">拖动调整位置 · 滚轮或双指缩放 · 双击复位</span>
       </div>
       <div class="rack">
-        <div class="heading"><h2>选择机身</h2><button class="text" id="copy"><svg><use href="#link"/></svg>复制机身链接</button></div>
+        <div class="heading"><h2>选择机身</h2><button class="text" id="copy" title="复制包含机身、版式、水印与滤镜的构图配方链接（不含照片）"><svg><use href="#link"/></svg>复制配方链接</button></div>
         <div id="bodies" role="group" aria-label="可用机身">
           <button id="custom" title="导入自己的机背图，建议使用透明背景的 PNG"><svg><use href="#plus"/></svg>自定义</button>
         </div>

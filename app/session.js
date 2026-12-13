@@ -8,8 +8,10 @@ const Session=(()=>{
       photos,model,layout:'stack',split:.53,rotate:'auto',ratio:0,
       main:fresh(),lcd:fresh(),body:bodyView('stack'),inset:bodyView('float'),
       pair:true,backdrop:'lcd',blur:.79,color:'#d9cbb4',grain:true,soft:true,
-      border:true,caption:'日落与月升',exif:true,fit:'auto',
-      gloss:true,grid:false,shadow:true,focus:{x:.5,y:.5}
+      border:true,watermark:'classic',wmSource:'main',wmCamera:'',wmMeta:'',wmDate:true,
+      paletteStrip:false,caption:'日落与月升',exif:true,fit:'auto',
+      gloss:true,grid:false,hud:true,shadow:true,look:'none',lookScope:'lcd',
+      focus:{x:.5,y:.5}
     }
   }
   function zoom(target,value){

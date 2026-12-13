@@ -48,6 +48,8 @@ aside {overflow:auto;scrollbar-width:thin;border-right:1px solid var(--line);pad
 section,details {border-bottom:1px solid var(--line);padding:16px 0}
 .heading,.row {justify-content:space-between;gap:10px}
 .heading {min-height:34px;margin-bottom:10px}
+#demo {margin-left:auto}
+#paris {margin-left:9px;padding-left:9px;border-left:1px solid var(--line)}
 .row {font-size:13px;min-height:32px;margin-top:10px}
 .row select {max-width:66%}
 select,input[type="text"] {background:var(--well);border:1px solid transparent;border-radius:7px;padding:6px 8px;min-height:32px;max-width:100%;font-size:13px}
@@ -67,10 +69,19 @@ output {min-width:40px;text-align:right;font:12px/1.3 Consolas,monospace;color:v
 .slot span svg {width:15px;height:15px}
 .slot:hover,.slot:focus {border-color:var(--accent)}
 .slot.related img {opacity:.65}
+.moment {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:6px 10px;border-radius:8px;background:var(--selected);border:1px solid var(--line);font-size:12px;color:var(--ink)}
+.moment span {font-family:Consolas,monospace;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.moment button {flex-shrink:0;min-height:24px;color:var(--accent);font-weight:600}
 .choices {display:flex;gap:3px;background:var(--well);border-radius:9px;padding:3px}
 .choices button {font-size:12px;flex:1;white-space:nowrap;min-height:30px;border-radius:6px;font-weight:500;color:var(--tone)}
 .choices button[aria-pressed="true"] {background:var(--paper);color:var(--ink);font-weight:650;box-shadow:0 1px 4px #0001}
 .choices button:hover {color:var(--accent)}
+.wm-styles {margin-top:10px}
+.wm-styles button {padding:0 4px}
+.exif-card {margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--well);font:11.5px/1.55 Consolas,"PingFang SC",monospace;color:var(--tone);white-space:pre-line;word-break:break-word}
+.swatches {display:flex;gap:6px;align-items:center}
+.swatch {width:22px;height:22px;min-height:22px;padding:0;border-radius:50%;border:2px solid var(--paper);box-shadow:0 0 0 1px var(--line);transition:transform .12s}
+.swatch:hover {transform:scale(1.14);background-color:initial}
 .arrangements {background:none;padding:0;gap:7px}
 .arrangements button {border:1px solid var(--line);flex-direction:column;padding:10px 4px 6px;gap:4px;border-radius:9px}
 .arrangements button[aria-pressed="true"] {border-color:var(--accent);color:var(--accent);background:var(--selected);box-shadow:none}

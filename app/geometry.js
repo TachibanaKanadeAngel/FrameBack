@@ -10,11 +10,18 @@ const Framing = (() => {
     return [round(limit),round(limit/ratio)]
   }
 
+  function watermarkKind(s){
+    if(s.watermark)return s.watermark
+    return s.border?'classic':'none'
+  }
+
   function place(s,w,h) {
     const unit=Math.min(w,h)
-    const margin=s.border?unit*.036:0
-    const footer=s.border?unit*.087:0
-    const art=rect(margin,margin,w-margin*2,h-margin*2-footer)
+    const wm=watermarkKind(s)
+    const margin=wm==='classic'?unit*.036:wm==='studio'?unit*.034:wm==='film'?unit*.032:0
+    const header=wm==='film'?unit*.056:0
+    const footer=wm==='classic'?unit*.087:wm==='studio'?unit*.122:wm==='film'?unit*.072:0
+    const art=rect(margin,margin+header,w-margin*2,h-margin*2-header-footer)
     const main={...art}, back={...art}
     if(s.layout==='stack'){
       back.h=art.h*s.split
@@ -36,7 +43,7 @@ const Framing = (() => {
     const [x,y,a,b]=m.window
     const local=turn?[y,m.width-x-a,b,a]:m.window
     const screen=rect(body.x+local[0]*scale,body.y+local[1]*scale,local[2]*scale,local[3]*scale)
-    return {art,main,back,body,turn,screen,scale,margin,footer}
+    return {art,main,back,body,turn,screen,scale,margin,header,footer,wm}
   }
 
   /* Source rectangles avoid off-screen drawing on very wide panoramas. */
@@ -65,6 +72,6 @@ const Framing = (() => {
     const x=clamp(left,0,97),y=clamp(top,0,97)
     return [x*m.width,y*m.height,clamp(width,3,100-x)*m.width,clamp(height,3,100-y)*m.height].map(n=>n/100)
   }
-  return {place,crop,pan,hit,calibrate,clamp,size}
+  return {place,crop,pan,hit,calibrate,clamp,size,watermarkKind}
 })()
 if(typeof module!=='undefined')module.exports=Framing
