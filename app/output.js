@@ -227,7 +227,7 @@ const Output = (() => {
       if(video){
         const liveVid=hasSourceVideo(state)
         const motion=format==='motion'?(state.motion||Motion.setup()):null
-        if(motion){state._shutterDisabled=true;shutterOff=true}
+        if(motion){state._shutterDisabled=true;state._compositeDisabled=true;shutterOff=true}
         const seconds=Timeline.clipSeconds(state,format,motion?.duration||3)
         const total=Timeline.frameCount(seconds)
         const loop=!!(motion&&motion.shot==='loop')
@@ -253,10 +253,12 @@ const Output = (() => {
           if(liveVid){
             const plan=Timeline.framePlan(state,{seconds,index,total:totalFrames,loop,shutter:shutterCfg})
             await seekPlan(state,plan)
+            state._clockNow=plan.elapsed
             if(shutterCfg)state._shutterNow=plan.mainSec
             if(film)film(plan.t);else Paper.draw(canvas,state,null)
           }else{
             const t=Timeline.frameProgress(index,totalFrames,loop)
+            state._clockNow=t*seconds
             if(film)film(t);else Paper.draw(canvas,state,t)
           }
         }
@@ -280,7 +282,8 @@ const Output = (() => {
         tempDelay.pause();tempDelay.removeAttribute('src');tempDelay.load()
       }
       try{if('_shutterNow' in state)delete state._shutterNow}catch{}
-      if(shutterOff){try{delete state._shutterDisabled}catch{}}
+      try{if('_clockNow' in state)delete state._clockNow}catch{}
+      if(shutterOff){try{delete state._shutterDisabled;delete state._compositeDisabled}catch{}}
       if(video && hasSourceVideo(state)){
         const p=primarySourceVideo(state)
         if(p?.video)seekVideoEl(p.video,p.trimStart??0).catch(()=>{})
@@ -441,12 +444,13 @@ const Output = (() => {
         else if(scfg?.valid&&scfg.mode==='sync')shutterNote='（同步对比：不使用定格）'
         else shutterNote='（快门标记无效，本片按同步导出）'
       }
+      const actorNote=liveVid&&s.composite&&format==='motion'?'（动态短片暂不使用角色前景）':''
       hint.textContent=
         checking?'正在检测当前尺寸的编码支持…':
         noEncoder?'当前浏览器可预览动效、保存照片，暂不支持视频录制。':
         video?(cap.webcodecs?
-          shot+shutterNote+'将逐帧合成 '+clipLabel+' 秒 30fps 无声 MP4（'+fw+'×'+fh+'）'+repeatNote+'。':
-          shot+shutterNote+'将实时录制约 '+clipLabel+' 秒无声 '+mimeLabel+'（'+fw+'×'+fh+'），请保持页面在前台'+repeatNote+'。'):
+          shot+shutterNote+actorNote+'将逐帧合成 '+clipLabel+' 秒 30fps 无声 MP4（'+fw+'×'+fh+'）'+repeatNote+'。':
+          shot+shutterNote+actorNote+'将实时录制约 '+clipLabel+' 秒无声 '+mimeLabel+'（'+fw+'×'+fh+'），请保持页面在前台'+repeatNote+'。'):
         '生成后可下载，手机也可长按预览图保存。'
       create.hidden=noEncoder
       create.disabled=checking

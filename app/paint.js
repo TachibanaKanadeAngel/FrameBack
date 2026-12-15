@@ -32,6 +32,37 @@ const Paper = (()=>{
     try{g.drawImage(src,0,0,c.width,c.height)}catch{}
     return c
   }
+  function compositeState(s){
+    if(!s||s._compositeDisabled)return null
+    const c=s.composite
+    if(!c||typeof Components==='undefined'||!Components.hasContent(c))return null
+    return c
+  }
+  /* Pose may freeze with the shutter; blink events always run on the output clock. */
+  function actorClocks(s){
+    const c=compositeState(s)
+    if(!c)return null
+    const p=s.photos?.main
+    const isVid=p?.kind==='video'
+    let eventTime
+    if(Number.isFinite(s._clockNow))eventTime=Math.max(0,s._clockNow)
+    else if(isVid)eventTime=Math.max(0,(p.video?.currentTime??0)-(p.trimStart??0))
+    else eventTime=Math.max(0,Number(s._actorPreviewTime)||0)
+    const cfg=Timeline.shutterConfig(s)
+    const markRel=cfg&&cfg.valid?Math.max(0,cfg.markSec-cfg.t0):null
+    const target=c.target||'main'
+    const frozen=markRel!=null&&cfg.mode!=='sync'&&eventTime>=markRel-1e-3
+    let poseTime=eventTime
+    if(frozen&&((target==='lcd'&&cfg.mode==='lcd')||(target==='main'&&cfg.mode==='main')||target==='art'))poseTime=markRel
+    return {eventTime,poseTime,markRel,seconds:cfg&&cfg.valid?cfg.seconds:null,frozen}
+  }
+  function drawComposite(g,r,s){
+    const c=compositeState(s)
+    if(!c)return null
+    const clk=actorClocks(s)
+    if(!clk)return null
+    return Components.draw(g,r,c,{poseTime:clk.poseTime,eventTime:clk.eventTime,markRel:clk.markRel,seconds:clk.seconds??Infinity})
+  }
   function surface(w,h){
     const c=document.createElement('canvas')
     c.width=Math.max(1,Math.ceil(w))
@@ -399,6 +430,7 @@ const Paper = (()=>{
     const corner=s.model.windowRadius?s.model.windowRadius*p.scale:Math.min(r.w,r.h)*(s.model.custom?0:s.model.src?.005:.011)
     mask(g,r,corner)
     displayPhoto(g,r,s,lcd,Session.adapt(s,'lcd'))
+    if((s.composite?.target||'main')==='lcd')drawComposite(g,r,s)
     if(s.gloss){
       const grad=g.createLinearGradient(r.x,r.y,r.x+r.w*.55,r.y+r.h)
       grad.addColorStop(0,'#ffffff37')
@@ -831,6 +863,7 @@ const Paper = (()=>{
       photo(g,src,main,view,'cover',mainLook)
       g.restore()
     }else photo(g,src,main,view,'cover',mainLook)
+    if((s.composite?.target||'main')==='main')drawComposite(g,main,s)
     if(includeCamera){
       camera(g,p,s,lcd,anim)
       if(anim?.flare)box(g,art,'rgba(255,253,239,'+anim.flare*.8+')')
@@ -877,5 +910,5 @@ const Paper = (()=>{
     g.imageSmoothingQuality='high'
     camera(g,Framing.place(s,width,height),s,lcd,null)
   }
-  return {draw,surface,exposure,palette,previewBody,scene,drawBody,displayPhoto,drawHud,imprint,mask,frostedPanel,wash,texture,resolveMeta,resolveAperture,lcdImage,mainImage,snapshot,shutterView,ready}
+  return {draw,surface,exposure,palette,previewBody,scene,drawBody,displayPhoto,drawHud,imprint,mask,frostedPanel,wash,texture,resolveMeta,resolveAperture,lcdImage,mainImage,snapshot,shutterView,actorClocks,drawComposite,ready}
 })()

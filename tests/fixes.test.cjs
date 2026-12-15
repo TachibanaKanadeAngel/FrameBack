@@ -27,7 +27,7 @@ function paperContext(){
   const texts=[]
   const mockDoc={createElement(){const g=makeCtx(texts);return{width:100,height:100,getContext(){return g}}}}
   const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray,__texts:texts})
-  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js']){
+  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/fox.js','app/components.js','app/paint.js']){
     vm.runInContext(read(file),ctx)
   }
   return {ctx,texts}
@@ -249,4 +249,42 @@ test('shutter view swaps only the frozen side image, follows export overrides an
   assert.match(r.hudFrozen,/00:02\.1/)
   assert.match(r.hudMain,/REC/)
   assert.match(r.hudMain,/00:03\.4/)
+})
+
+test('actor clocks freeze only the pose of the frozen side while blink time keeps running',()=>{
+  const {ctx}=paperContext()
+  const r=JSON.parse(vm.runInContext(`JSON.stringify((()=>{
+    const model=FrameModels.find('q3')
+    const video={videoWidth:1920,videoHeight:1080,width:0,height:0,readyState:2,currentTime:3.0}
+    const item={kind:'video',video,image:video,width:1920,height:1080,duration:6,trimStart:0,trimEnd:6,meta:PhotoMeta.empty()}
+    const s=Session.newState({main:item,lcd:item},model)
+    s.pair=false
+    s.shutter={enabled:true,mode:'main',markSec:2.1,frame:{width:1920,height:1080}}
+    s.composite={kind:'fox',target:'main',fox:{wind:.68,shake:.38},events:{blink:{times:[1.12,4.35],closed:.155,afterShutter:.9}}}
+    const snap=label=>{const c=Paper.actorClocks(s);return {label,event:c.eventTime,pose:c.poseTime,mark:c.markRel,frozen:c.frozen,seconds:c.seconds}}
+    const rows=[]
+    rows.push(snap('main frozen target main'))
+    s.composite={...s.composite,target:'lcd'};rows.push(snap('main frozen target lcd'))
+    s.composite={...s.composite,target:'main'};s.shutter={...s.shutter,mode:'lcd'};rows.push(snap('lcd frozen target main'))
+    s.composite={...s.composite,target:'lcd'};rows.push(snap('lcd frozen target lcd'))
+    s.composite={...s.composite,target:'main'};s.shutter={...s.shutter,mode:'sync'};rows.push(snap('sync'))
+    s.shutter={...s.shutter,mode:'main'};video.currentTime=1.5;rows.push(snap('before mark'))
+    video.currentTime=3.4;s._clockNow=2.8;rows.push(snap('export clock override'))
+    delete s._clockNow;s._compositeDisabled=true;rows.push({label:'disabled',null:Paper.actorClocks(s)===null})
+    return rows
+  })())`,ctx))
+  const by=Object.fromEntries(r.map(x=>[x.label,x]))
+  assert.equal(by['main frozen target main'].pose,2.1)
+  assert.equal(by['main frozen target main'].event,3)
+  assert.equal(by['main frozen target main'].frozen,true)
+  assert.equal(by['main frozen target main'].seconds,6)
+  assert.equal(by['main frozen target lcd'].pose,3)
+  assert.equal(by['lcd frozen target main'].pose,3)
+  assert.equal(by['lcd frozen target lcd'].pose,2.1)
+  assert.equal(by['sync'].pose,3)
+  assert.equal(by['sync'].frozen,false)
+  assert.equal(by['before mark'].pose,1.5)
+  assert.equal(by['export clock override'].event,2.8)
+  assert.equal(by['export clock override'].pose,2.8<2.1?0:2.1)
+  assert.equal(by.disabled.null,true)
 })

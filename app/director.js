@@ -30,7 +30,7 @@ const MotionStudio=(()=>{
     const play=el('play'),repeat=el('repeat'),file=el('layer-file')
     const dial=el('aperture-dial'),irisCanvas=el('aperture-iris'),box=el('aperture-box')
     let draft,render,playing=false,at=0,request,last,ticket=0,focusDraft,drag=null,life=0
-    const currentState=()=>{const base=state();return {...base,_shutterDisabled:true,...(focusDraft?{focus:focusDraft}:{})}}
+    const currentState=()=>{const base=state();return {...base,_shutterDisabled:true,_compositeDisabled:true,...(focusDraft?{focus:focusDraft}:{})}}
     function redraw(){
       if(!render||!draft)return
       render(at)

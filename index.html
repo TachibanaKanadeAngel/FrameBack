@@ -84,6 +84,23 @@
         <label class="row">垂直<input type="range" id="offsetY" min="-100" max="100"><output></output></label>
         <label class="row">屏中照片<select data-field="fit"><option value="auto">智能适配</option><option value="cover">铺满屏幕</option><option value="contain">完整显示</option></select></label>
       </section>
+      <details id="character">
+        <summary>角色前景 · 会眨眼的相纸</summary>
+        <p>多个透明部件同时叠加（composite），快门定格后姿态停住，眨眼轨道仍继续。部件按文件名数字顺序排序。</p>
+        <div class="row">角色<div class="choices" id="actor-kind" role="group" aria-label="角色前景"><button type="button" data-actor-kind="none">无</button><button type="button" data-actor-kind="fox">月下狐狸</button><button type="button" id="actor-import">导入部件…</button></div></div>
+        <input type="file" hidden id="actor-file" accept="image/png,image/webp" multiple>
+        <div id="actor-body" hidden>
+          <div class="row">叠加位置<div class="choices" role="group" aria-label="角色叠加位置"><button type="button" data-actor-target="main">主画面</button><button type="button" data-actor-target="lcd">屏中画面</button></div></div>
+          <label class="row">大小<input type="range" id="actor-scale" min="30" max="180" step="1"><output></output></label>
+          <label class="row">水平<input type="range" id="actor-x" min="-100" max="100" step="1"><output></output></label>
+          <label class="row">垂直<input type="range" id="actor-y" min="-100" max="100" step="1"><output></output></label>
+          <label class="row" id="actor-wind-row">风力<input type="range" id="actor-wind" min="0" max="100" step="1"><output></output></label>
+          <label class="row" id="actor-shake-row">摇晃<input type="range" id="actor-shake" min="0" max="100" step="1"><output></output></label>
+          <div class="row" id="actor-blinks-row"><span>眨眼轨道</span><span id="actor-blinks"></span><button type="button" id="actor-blink-add" class="text">在此眨眼</button><button type="button" id="actor-blink-clear" class="text">清空</button></div>
+          <label class="row switch" id="actor-after-row">快门后自动眨眼<input type="checkbox" id="actor-after" checked></label>
+          <p id="actor-hint" class="actor-hint" role="status"></p>
+        </div>
+      </details>
       <details id="calibration" hidden>
         <summary>校准屏幕</summary>
         <p>按机身原图的宽高比例设定屏幕矩形，旋转时会自动换算。</p>
@@ -285,6 +302,8 @@
   <script src="app/timeline.js"></script>
   <script src="app/session.js"></script>
   <script src="app/metadata.js"></script>
+  <script src="app/fox.js"></script>
+  <script src="app/components.js"></script>
   <script src="app/paint.js"></script>
   <script src="app/motion.js"></script>
   <script src="app/recipe.js"></script>

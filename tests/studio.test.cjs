@@ -239,7 +239,7 @@ test('render stills and all shots with HUD, birds, foreground, watermark styles 
       return {width:100,height:100,getContext(){return new Proxy(g,{set(t,p,v){if(p==='globalCompositeOperation'&&v==='saturation')satUsed=true;t[p]=v;return true}})}}
     }}
     const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
-    for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js','app/motion.js','app/film.js']){
+    for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/fox.js','app/components.js','app/paint.js','app/motion.js','app/film.js']){
       vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
     }
     const img={width:2400,height:1600,src:'sunset.jpg'}
@@ -371,7 +371,7 @@ test('aperture priority resolves custom > manual > EXIF > lens/model and renders
   }
   const mockDoc={createElement(){const g=makeG();return{width:100,height:100,getContext(){return g}}}}
   const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
-  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js','app/motion.js','app/film.js']){
+  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/fox.js','app/components.js','app/paint.js','app/motion.js','app/film.js']){
     vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
   }
   const target={width:720,height:900,getContext(){return makeG()}}
@@ -434,7 +434,7 @@ test('live video media geometry, non-cached wash/palette, presets, windowRadius 
   }
   const mockDoc={createElement(){const g=makeG();return{width:100,height:100,getContext(){return g}}}}
   const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
-  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js']){
+  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/fox.js','app/components.js','app/paint.js']){
     vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
   }
   const vidEl={width:0,height:0,videoWidth:1920,videoHeight:1080,readyState:2,currentTime:3.4}
@@ -485,7 +485,7 @@ test('Film.create dynamically refreshes texture and plate as live video time adv
   const vidEl={width:0,height:0,videoWidth:1920,videoHeight:1080,readyState:2,currentTime:0}
   const mockDoc={createElement(){const g=makeG();return{width:100,height:100,getContext(){return g}}}}
   const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
-  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js','app/motion.js','app/film.js']){
+  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/fox.js','app/components.js','app/paint.js','app/motion.js','app/film.js']){
     vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
   }
   const target={width:720,height:960,getContext(){return makeG()}}

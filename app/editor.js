@@ -11,6 +11,7 @@
   let highlight=null,highlightTimer=null,swatchLcd,swatchMain,persistPrefs=true,lastPrefs=''
   let loadingPhotos=false,loadingBody=false,videoPlaying=true,videoRaf=null,delayLoading=false,lastVideoDraw=0
   let shutterCaptureTicket=0,shutterDrag=null
+  let actorRaf=null,actorPreviewTime=0,actorImportTicket=0
   const urlVideos=new Map()
 
   const hasVideo=()=>!!(s&&(s.photos.main?.kind==='video'||(s.pair&&s.photos.lcd?.kind==='video')))
@@ -53,13 +54,25 @@
     timer=setTimeout(()=>byId('notice').hidden=true,3400)
   }
 
+  function cloneComposite(c){
+    if(!c)return null
+    return {
+      ...c,
+      transform:c.transform?{...c.transform}:{x:0,y:0,scale:1},
+      fox:c.fox?{...c.fox}:c.fox,
+      events:c.events?{...c.events,blink:c.events.blink?{...c.events.blink,times:[...(c.events.blink.times||[])]}:c.events.blink}:c.events,
+      layers:Array.isArray(c.layers)?c.layers.map(l=>({...l})):c.layers,
+      reference:c.reference?{...c.reference}:c.reference
+    }
+  }
   function duplicate(){
     // Retain references to the pixel buffers while copying mutable placement values.
     const photos={
       main:s.photos.main?{...s.photos.main}:s.photos.main,
       lcd:s.photos.lcd?{...s.photos.lcd}:s.photos.lcd
     }
-    return {...s,photos,main:{...s.main},lcd:{...s.lcd},body:{...s.body},inset:{...s.inset},focus:{...s.focus},shutter:s.shutter?{...s.shutter}:null}
+    return {...s,photos,main:{...s.main},lcd:{...s.lcd},body:{...s.body},inset:{...s.inset},focus:{...s.focus},
+      shutter:s.shutter?{...s.shutter}:null,composite:cloneComposite(s.composite)}
   }
   function historyButtons(){
     byId('past').disabled=!undo.length
@@ -111,6 +124,7 @@
       canvas.style.width=width+'px'
       canvas.style.height=width*h/w+'px'
     }
+    if(s.composite&&!hasVideo())s._actorPreviewTime=actorPreviewTime
     placement=Paper.draw(canvas,s,null,highlight)
   }
   function queue(){
@@ -279,12 +293,78 @@
       }
     }
     describeMeta()
+    syncActorUi()
     renderSwatches()
     updateVideoUi()
+    driveActorLoop()
     driveVideoLoop()
     select(target)
     if(immediate)render()
     else queue()
+  }
+
+  function defaultComposite(kind='fox'){
+    if(kind!=='fox')return null
+    return {enabled:true,kind:'fox',target:'main',fit:'cover',
+      transform:{x:0,y:.12,scale:1},fox:{wind:.68,shake:.38,spread:false},
+      events:{blink:{times:[1.12,4.35],closed:.155,afterShutter:.9}},layers:null}
+  }
+  function syncActorUi(){
+    if(!s)return
+    const comp=s.composite
+    const body=byId('actor-body')
+    for(const btn of all('[data-actor-kind]')){
+      btn.setAttribute('aria-pressed',String(btn.dataset.actorKind===(comp?(comp.kind||'fox'):'none')))
+    }
+    byId('actor-import').setAttribute('aria-pressed',String(comp?.kind==='custom'))
+    if(!comp){body.hidden=true;return}
+    body.hidden=false
+    const kind=comp.kind||'fox'
+    for(const btn of all('[data-actor-target]'))btn.setAttribute('aria-pressed',String((comp.target||'main')===btn.dataset.actorTarget))
+    const tr=comp.transform||{}
+    const setRange=(id,val,text)=>{const el=byId(id);el.value=String(val);el.nextElementSibling.textContent=text}
+    setRange('actor-scale',Math.round((tr.scale??1)*100),Math.round((tr.scale??1)*100)+'%')
+    setRange('actor-x',Math.round((tr.x||0)*100),Math.round((tr.x||0)*100))
+    setRange('actor-y',Math.round((tr.y||0)*100),Math.round((tr.y||0)*100))
+    const foxMode=kind==='fox'
+    byId('actor-wind-row').hidden=!foxMode
+    byId('actor-shake-row').hidden=!foxMode
+    if(foxMode){
+      const f=comp.fox||{}
+      setRange('actor-wind',Math.round((f.wind??.68)*100),Math.round((f.wind??.68)*100)+'%')
+      setRange('actor-shake',Math.round((f.shake??.38)*100),Math.round((f.shake??.38)*100)+'%')
+    }
+    const blink=comp.events?.blink||{}
+    const times=Array.isArray(blink.times)?blink.times:[]
+    const after=Number.isFinite(blink.afterShutter)?blink.afterShutter:null
+    byId('actor-blinks').textContent=(times.length?times.map(t=>t.toFixed(2)+'s').join(' · '):'无手动时刻')+(after?' · 快门后 +'+after.toFixed(1)+'s':'')
+    byId('actor-after').checked=after!=null
+    let hint=''
+    if(foxMode)hint='内置月下狐狸（围巾 / 身体 / 头耳 / 眼口 4 部分同时绘制）· 6 秒循环'
+    else{
+      const parts=comp.layers||[]
+      const pairs=parts.filter(l=>l.blinkImage).length
+      hint=parts.length+' 个部件同时叠加'+(pairs?` · ${pairs} 组眨眼变体`:' · 命名为 name-open / name-blink 可组成眨眼部件')
+    }
+    if(s.motion)hint+=' · 动态短片暂不使用角色前景'
+    if(!hasVideo())hint+=' · 静态图 20fps 循环预览'
+    byId('actor-hint').textContent=hint
+  }
+  function driveActorLoop(){
+    cancelAnimationFrame(actorRaf);actorRaf=null
+    const active=!!(s?.composite&&s.composite.enabled!==false)
+    if(!active||hasVideo()||document.hidden||document.querySelector('dialog[open]'))return
+    let last=performance.now()
+    const step=now=>{
+      actorRaf=null
+      if(!s?.composite||hasVideo()||document.hidden||document.querySelector('dialog[open]'))return
+      const dt=Math.min(.08,Math.max(0,(now-last)/1000))
+      last=now
+      actorPreviewTime=(actorPreviewTime+dt)%6
+      if(now-(step.lastDraw||0)>=50){step.lastDraw=now;s._actorPreviewTime=actorPreviewTime;queue()}
+      actorRaf=requestAnimationFrame(step)
+    }
+    actorRaf=requestAnimationFrame(step)
   }
 
   function connectControls(){
@@ -334,6 +414,131 @@
       notice('已提取当前视频帧配色')
     }
     byId('video-play').onclick=toggleVideo
+    for(const btn of all('[data-actor-kind]')){
+      btn.onclick=()=>{
+        const kind=btn.dataset.actorKind
+        if(kind==='none'){
+          if(!s.composite)return
+          savePoint();s.composite=null;sync();driveActorLoop();notice('已移除角色前景')
+        }else if(kind==='fox'){
+          if(s.composite?.kind==='fox')return
+          savePoint();s.composite=defaultComposite('fox');sync();driveActorLoop();notice('已叠加月下狐狸：部件同时绘制，快门定格后仍按眨眼轨道眨眼')
+        }
+      }
+    }
+    byId('actor-import').onclick=()=>byId('actor-file').click()
+    byId('actor-file').onchange=async()=>{
+      const input=byId('actor-file')
+      const files=Array.from(input.files||[]).filter(f=>isImageFile(f))
+      input.value=''
+      if(!files.length){notice('请选择 PNG 或 WebP 部件图片');return}
+      const ticket=++actorImportTicket
+      const order=new Intl.Collator(undefined,{numeric:true})
+      files.sort((a,b)=>order.compare(a.name,b.name))
+      const loaded=[]
+      try{
+        for(const file of files){
+          const url=URL.createObjectURL(file)
+          const image=await loadImage(url)
+          loaded.push({file,url,image,base:file.name.replace(/\.[^.]+$/,'')})
+        }
+      }catch(error){notice(error.message);return}
+      if(ticket!==actorImportTicket)return
+      const groups=new Map()
+      for(const item of loaded){
+        const m=/^(.*?)[-_ ](open|blink|closed|shut)$/i.exec(item.base)
+        if(!m)continue
+        if(!groups.has(m[1]))groups.set(m[1],{})
+        groups.get(m[1])[/open/i.test(m[2])?'open':'blink']=item
+      }
+      const consumed=new Set(),layers=[]
+      for(const [name,g] of groups){
+        if(g.open&&g.blink){
+          consumed.add(g.open);consumed.add(g.blink)
+          layers.push({id:'part-'+layers.length,name,image:g.open.image,blinkImage:g.blink.image,z:layers.length})
+        }
+      }
+      for(const item of loaded){
+        if(consumed.has(item))continue
+        const m=/^(.*?)[-_ ](open|blink|closed|shut)$/i.exec(item.base)
+        const name=m?m[1]+(m[2].toLowerCase()==='open'?'':'-'+m[2].toLowerCase()):item.base
+        if(m&&/open/i.test(m[2])){
+          const g=groups.get(m[1])
+          if(g?.blink)continue
+        }
+        layers.push({id:'part-'+layers.length,name,image:item.image,z:layers.length})
+      }
+      if(!layers.length){notice('没有可用的部件图片');return}
+      const prev=s.composite
+      const base=prev||defaultComposite('fox')
+      const next=cloneComposite(base)
+      next.kind='custom'
+      next.target=prev?.target||'main'
+      next.fit=prev?.fit||'cover'
+      if(!prev)next.transform={x:0,y:0,scale:1}
+      next.layers=layers
+      next.reference={width:layers[0].image.width||1,height:layers[0].image.height||1}
+      savePoint()
+      s.composite=next
+      sync();driveActorLoop()
+      const pairs=layers.filter(l=>l.blinkImage).length
+      notice(`已叠加 ${layers.length} 个部件${pairs?`（${pairs} 组眨眼）`:''}，按同一时刻同时绘制`)
+    }
+    for(const btn of all('[data-actor-target]')){
+      btn.onclick=()=>{
+        if(!s?.composite)return
+        const target=btn.dataset.actorTarget
+        if(s.composite.target===target)return
+        savePoint();s.composite={...s.composite,target};sync()
+      }
+    }
+    const bindActorRange=(id,mutate)=>{
+      const el=byId(id)
+      el.oninput=()=>{
+        if(!s?.composite)return
+        begin(el)
+        s.composite=mutate(cloneComposite(s.composite),Number(el.value))
+        syncActorUi();queue()
+      }
+    }
+    bindActorRange('actor-scale',(c,v)=>({...c,transform:{...c.transform,scale:v/100}}))
+    bindActorRange('actor-x',(c,v)=>({...c,transform:{...c.transform,x:v/100}}))
+    bindActorRange('actor-y',(c,v)=>({...c,transform:{...c.transform,y:v/100}}))
+    bindActorRange('actor-wind',(c,v)=>({...c,fox:{...(c.fox||{}),wind:v/100}}))
+    bindActorRange('actor-shake',(c,v)=>({...c,fox:{...(c.fox||{}),shake:v/100}}))
+    byId('actor-blink-add').onclick=()=>{
+      if(!s?.composite)return
+      const p=primaryVideoItem()
+      const t=hasVideo()&&p?.video?Math.max(0,(p.video.currentTime-(p.trimStart??0))):actorPreviewTime
+      const at=+t.toFixed(2)
+      const cur=cloneComposite(s.composite)
+      const blink=cur.events?.blink||{times:[],closed:.155,afterShutter:.9}
+      const times=[...(blink.times||[])].filter(x=>Math.abs(x-at)>.08)
+      times.push(at);times.sort((a,b)=>a-b)
+      savePoint()
+      s.composite={...cur,events:{...cur.events,blink:{...blink,times}}}
+      syncActorUi();queue()
+      notice('已在 '+at.toFixed(2)+'s 添加一次眨眼')
+    }
+    byId('actor-blink-clear').onclick=()=>{
+      if(!s?.composite)return
+      const cur=cloneComposite(s.composite)
+      const blink=cur.events?.blink||{closed:.155,afterShutter:.9}
+      if(!(blink.times||[]).length)return
+      savePoint()
+      s.composite={...cur,events:{...cur.events,blink:{...blink,times:[]}}}
+      syncActorUi();queue()
+      notice('已清空手动眨眼时刻')
+    }
+    byId('actor-after').onchange=()=>{
+      if(!s?.composite)return
+      const cur=cloneComposite(s.composite)
+      const blink=cur.events?.blink||{times:[],closed:.155}
+      const afterShutter=byId('actor-after').checked?.9:null
+      savePoint()
+      s.composite={...cur,events:{...cur.events,blink:{...blink,afterShutter}}}
+      syncActorUi();queue()
+    }
     byId('shutter-toggle').onclick=toggleShutter
     byId('shutter-fire').onclick=()=>{
       if(!s?.shutter||!shutterAvailable())return
@@ -536,6 +741,7 @@
     byId('enlarge').onclick=()=>{
       const big=byId('large')
       ;[big.width,big.height]=Framing.size(s,1600)
+      if(s.composite&&!hasVideo())s._actorPreviewTime=actorPreviewTime
       Paper.draw(big,s)
       byId('viewer').showModal()
     }
@@ -1157,12 +1363,12 @@
     },loadImage,openSave)
     sync(true)
     updateActions()
-    document.addEventListener('visibilitychange',driveVideoLoop)
+    document.addEventListener('visibilitychange',()=>{driveVideoLoop();driveActorLoop()})
     const obs=new MutationObserver(()=>{
-      if(document.querySelector('dialog[open]'))pauseAllVideos()
+      if(document.querySelector('dialog[open]')){pauseAllVideos();driveActorLoop()}
       else{
         if(hasVideo()&&!videoPlaying){syncVideoElements(true,false);updateVideoUi();queue()}
-        driveVideoLoop()
+        driveVideoLoop();driveActorLoop()
       }
     })
     for(const id of ['save','director','wall','viewer'])obs.observe(byId(id),{attributes:true,attributeFilter:['open']})

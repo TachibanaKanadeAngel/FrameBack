@@ -11,7 +11,7 @@ const Session=(()=>{
       border:true,watermark:'classic',wmSource:'main',wmCamera:'',wmMeta:'',wmDate:true,
       paletteStrip:false,caption:'日落与月升',exif:true,fit:'auto',
       gloss:true,grid:false,hud:true,shadow:true,look:'none',lookScope:'lcd',
-      lcdDelay:0,focus:{x:.5,y:.5},shutter:null
+      lcdDelay:0,focus:{x:.5,y:.5},shutter:null,composite:null
     }
   }
   const presets={
