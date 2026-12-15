@@ -18,9 +18,10 @@ const Framing = (() => {
   function place(s,w,h) {
     const unit=Math.min(w,h)
     const wm=watermarkKind(s)
-    const margin=wm==='classic'?unit*.036:wm==='studio'?unit*.034:wm==='film'?unit*.032:0
-    const header=wm==='film'?unit*.056:0
-    const footer=wm==='classic'?unit*.087:wm==='studio'?unit*.122:wm==='film'?unit*.072:0
+    const margin=wm==='classic'?unit*.036:wm==='studio'?unit*.034:wm==='film'?unit*.032:wm==='frost'?unit*.046:0
+    const header=wm==='film'?unit*.056:wm==='frost'?unit*.014:0
+    const footer=wm==='classic'?unit*.087:wm==='studio'?unit*.122:wm==='film'?unit*.072:wm==='frost'?unit*.112:0
+    const radius=wm==='frost'?unit*.026:0
     const art=rect(margin,margin+header,w-margin*2,h-margin*2-header-footer)
     const main={...art}, back={...art}
     if(s.layout==='stack'){
@@ -34,7 +35,7 @@ const Framing = (() => {
     }
     const m=s.model
     const float=s.layout==='float'
-    const turn=s.rotate==='vertical'||(s.rotate==='auto' && !float && back.h/back.w>1.12)
+    const turn=s.rotate==='vertical'||(s.rotate==='auto' && !float && m.width>m.height && back.h/back.w>1.12)
     const bw=turn?m.height:m.width,bh=turn?m.width:m.height
     const view=float && s.inset?s.inset:s.body
     const scale=Math.min(back.w/bw,back.h/bh)*view.z
@@ -43,12 +44,14 @@ const Framing = (() => {
     const [x,y,a,b]=m.window
     const local=turn?[y,m.width-x-a,b,a]:m.window
     const screen=rect(body.x+local[0]*scale,body.y+local[1]*scale,local[2]*scale,local[3]*scale)
-    return {art,main,back,body,turn,screen,scale,margin,header,footer,wm}
+    return {art,main,back,body,turn,screen,scale,margin,header,footer,wm,radius}
   }
 
   /* Source rectangles avoid off-screen drawing on very wide panoramas. */
+  const mediaWidth=m=>(m && (m.videoWidth||m.width))||1
+  const mediaHeight=m=>(m && (m.videoHeight||m.height))||1
   function crop(photo,area,view,fit){
-    const {width:w,height:h}=photo
+    const w=mediaWidth(photo),h=mediaHeight(photo)
     const scale=(fit==='contain'?Math.min:Math.max)(area.w/w,area.h/h)*view.z
     const sw=Math.min(area.w/scale,w),sh=Math.min(area.h/scale,h)
     const dx=area.w-sw*scale,dy=area.h-sh*scale
@@ -56,10 +59,11 @@ const Framing = (() => {
       area.x+dx*(.5+.5*view.x), area.y+dy*(.5+.5*view.y),sw*scale,sh*scale]
   }
   function pan(view,dx,dy,area,image,fit){
-    const zoom=(fit==='contain'?Math.min:Math.max)(area.w/image.width,area.h/image.height)*view.z
+    const iw=mediaWidth(image),ih=mediaHeight(image)
+    const zoom=(fit==='contain'?Math.min:Math.max)(area.w/iw,area.h/ih)*view.z
     const next=(p,d,free)=>Math.abs(free)<.5?p:clamp(p+d*2/Math.abs(free),-1,1)
-    view.x=next(view.x,dx,area.w-image.width*zoom)
-    view.y=next(view.y,dy,area.h-image.height*zoom)
+    view.x=next(view.x,dx,area.w-iw*zoom)
+    view.y=next(view.y,dy,area.h-ih*zoom)
   }
   const inside=(r,x,y)=>x>=r.x && y>=r.y && x<=r.x+r.w && y<=r.y+r.h
   function hit(p,x,y){

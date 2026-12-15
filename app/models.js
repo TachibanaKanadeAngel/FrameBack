@@ -8,8 +8,11 @@ const FrameModels = (() => {
     {id:'a7c2',   brand:'SONY',       name:'α7C II',    fullName:'SONY α7C II',         lens:'FE 40mm f/2.5 G',     accent:'#e85a24', metal:'silver',   shell:'#222428', height:566, window:[86,174,526,344],  finder:'corner', style:'sony',       aliases:['sand']},
     {id:'s5m2',   brand:'LUMIX',      name:'S5M2',      fullName:'LUMIX S5M2',          lens:'LUMIX S 50mm f/1.8',  accent:'#d93025', metal:'slate',    shell:'#1e2126', height:678, window:[108,274,494,348], finder:'arch',   style:'lumix',      aliases:['slate']},
     {id:'x2d',    brand:'HASSELBLAD', name:'X2D 100C',  fullName:'HASSELBLAD X2D 100C', lens:'XCD 55V f/2.5',       accent:'#ff6a26', metal:'titanium', shell:'#26292e', height:642, window:[64,212,594,386],  finder:'arch',   style:'hasselblad', aliases:['polar']},
-    {id:'r6m2',   brand:'CANON',      name:'EOS R6 II', fullName:'CANON EOS R6 II',     lens:'RF 50mm f/1.8 STM',   accent:'#cc1f26', metal:'graphite', shell:'#1c1d20', height:672, window:[88,266,514,350],  finder:'arch',   style:'canon',      aliases:[]}
-  ].map(item=>({...item,width:920}))
+    {id:'r6m2',   brand:'CANON',      name:'EOS R6 II', fullName:'CANON EOS R6 II',     lens:'RF 50mm f/1.8 STM',      accent:'#cc1f26', metal:'graphite', shell:'#1c1d20', height:672, window:[88,266,514,350],  finder:'arch',   style:'canon',      aliases:[]},
+    {id:'zve1',   brand:'SONY',       name:'ZV-E1',     fullName:'SONY ZV-E1',          lens:'FE 20-70mm f/4 G',       accent:'#e85a24', metal:'black',    shell:'#1a1b1e', height:612, window:[132,166,494,356], finder:'flat',   style:'zve1',       windowRadius:7, aliases:[]},
+    {id:'pocket4p',brand:'DJI',       name:'Pocket 4P', fullName:'DJI OSMO POCKET 4 Pro',lens:'1-INCH f/2.0 · 3X',     accent:'#ff4229', metal:'graphite', shell:'#18191c', width:520, height:960, window:[108,424,304,174], finder:'flat', style:'pocket4p', windowRadius:14, aliases:['pocket4','pocket3']},
+    {id:'cinephone',brand:'PRO CAM',  name:'Cinema 16', fullName:'PRO CAM · Cinema 16', lens:'24mm f/1.78 · Log',      accent:'#ff9f0a', metal:'titanium', shell:'#17181b', width:480, height:940, window:[28,32,424,876], finder:'flat', style:'cinephone', windowRadius:52, aliases:['phone','iphone']}
+  ].map(item=>({width:920,...item}))
 
   const photos = [
     {id:'xe1',brand:'FUJIFILM',name:'X-E1',fullName:'FUJIFILM X-E1',accent:'#158358',height:667,window:[157,251,517,382],
@@ -57,7 +60,7 @@ const FrameModels = (() => {
     {id:'f1',brand:'LUMIX',name:'F1',fullName:'LUMIX DMC-F1',accent:'#df552a',height:543,window:[123,188,340,258],
       src:'assets/cam-f1.webp',thumb:'assets/mini-f1.webp',
       credit:{author:'Solomon203',license:'CC BY-SA 3.0',file:'Panasonic_Lumix_DMC-F1_back.jpg'}},
-    {id:'5d2',brand:'CANON',name:'5D II',fullName:'CANON EOS 5D Mark II',lens:'EF 50mm f/1.4 USM',accent:'#cc1f26',height:828,window:[155,332,446,345],
+    {id:'5d2',brand:'CANON',name:'5D II',fullName:'CANON EOS 5D Mark II',lens:'EF 50mm f/1.4 USM',accent:'#cc1f26',height:828,window:[144,327,468,354],
       src:'assets/cam-5d2.webp',thumb:'assets/mini-5d2.webp',
       credit:{author:'Charles Lanteigne',license:'CC BY-SA 3.0',file:'Canon_EOS_5D_Mark_II_back.jpg'}},
     {id:'ixus132',brand:'CANON',name:'IXUS 132',fullName:'CANON Digital IXUS 132',accent:'#cc1f26',height:654,window:[63,108,663,499],
@@ -69,9 +72,33 @@ const FrameModels = (() => {
     {id:'t33',brand:'SONY',name:'T33',fullName:'SONY Cyber-shot DSC-T33',accent:'#e85a24',height:689,window:[74,133,623,457],
       src:'assets/cam-t33.webp',thumb:'assets/mini-t33.webp',
       credit:{author:'DavidIvar',license:'CC BY-SA 4.0',file:'SONY-Cyber-shot-dsc-T33-back.jpg'}},
-    {id:'eos40d',brand:'CANON',name:'EOS 40D',fullName:'CANON EOS 40D',accent:'#cc1f26',height:856,window:[67,365,488,358],
+    {id:'eos40d',brand:'CANON',name:'EOS 40D',fullName:'CANON EOS 40D',accent:'#cc1f26',height:856,window:[63,361,496,366],
       src:'assets/cam-eos40d.webp',thumb:'assets/mini-eos40d.webp',
-      credit:{author:'Charles Lanteigne',license:'CC BY-SA 3.0',file:'Canon_EOS_40D_back.jpg'}}
+      credit:{author:'Charles Lanteigne',license:'CC BY-SA 3.0',file:'Canon_EOS_40D_back.jpg'}},
+    {id:'z8',brand:'NIKON',name:'Z 8',fullName:'NIKON Z 8',lens:'NIKKOR Z 24-120mm f/4 S',accent:'#d8a33a',height:899,window:[66,413,630,422],windowRadius:5,
+      src:'assets/cam-z8.webp',thumb:'assets/mini-z8.webp',
+      credit:{author:'昼落ち',license:'CC BY-SA 4.0',file:'Nikon_Z_8_27_may_2023f.jpg'}},
+    {id:'action5',brand:'DJI',name:'Action 5 Pro',fullName:'DJI Osmo Action 5 Pro',lens:'FOV 155° f/2.8',accent:'#e3382b',height:724,window:[78,122,489,512],windowRadius:23,
+      src:'assets/cam-action5.webp',thumb:'assets/mini-action5.webp',
+      credit:{author:'Gannu03',license:'CC BY-SA 4.0',file:'DJI_Osmo_Action_5_Pro_01.jpg'}},
+    {id:'fx100vi',brand:'FUJIFILM',name:'X100VI 实拍',fullName:'FUJIFILM X100VI',lens:'FUJINON 23mm f/2',accent:'#158358',height:689,window:[100,244,624,365],windowRadius:5,
+      src:'assets/cam-fx100vi.webp',thumb:'assets/mini-fx100vi.webp',
+      credit:{author:'昼落ち',license:'CC0',file:'Fujifilm_X100VI_25_may_2024d.jpg'}},
+    {id:'r5',brand:'CANON',name:'EOS R5',fullName:'CANON EOS R5',lens:'RF 50mm f/1.2 L',accent:'#cc1f26',height:785,window:[67,295,636,472],windowRadius:6,
+      src:'assets/cam-r5.webp',thumb:'assets/mini-r5.webp',
+      credit:{author:'Christoffer Hjeltnes Støle',license:'CC BY-SA 4.0',file:'Rear_view_of_the_Canon_EOS_R5.jpg'}},
+    {id:'r6m3',brand:'CANON',name:'EOS R6 III',fullName:'CANON EOS R6 Mark III',lens:'RF 24-70mm f/2.8 L',accent:'#cc1f26',height:810,window:[47,339,636,445],windowRadius:6,
+      src:'assets/cam-r6m3.webp',thumb:'assets/mini-r6m3.webp',
+      credit:{author:'昼落ち',license:'CC0',file:'Canon_EOS_R6_Mark_III_26_nov_2025f.jpg'}},
+    {id:'zr',brand:'NIKON',name:'ZR',fullName:'NIKON ZR · Z CINEMA',lens:'NIKKOR Z 35mm f/1.4',accent:'#d8a33a',height:666,window:[171,107,649,440],windowRadius:5,
+      src:'assets/cam-zr.webp',thumb:'assets/mini-zr.webp',
+      credit:{author:'昼落ち',license:'CC0',file:'Nikon_ZR_27_nov_2025e.jpg'}},
+    {id:'xhf1',brand:'FUJIFILM',name:'X half',fullName:'FUJIFILM X half (X-HF1)',lens:'FUJINON 10.8mm f/2.8',accent:'#158358',height:701,window:[361,259,289,379],windowRadius:4,
+      src:'assets/cam-xhf1.webp',thumb:'assets/mini-xhf1.webp',
+      credit:{author:'昼落ち',license:'CC0',file:'Fujifilm_X-HF1_4_jul_2025f.jpg'}},
+    {id:'gfx100rf',brand:'FUJIFILM',name:'GFX100RF',fullName:'FUJIFILM GFX100RF',lens:'GF 35mm f/4 R WR',accent:'#158358',height:764,window:[81,281,673,447],windowRadius:5,
+      src:'assets/cam-gfx100rf.webp',thumb:'assets/mini-gfx100rf.webp',
+      credit:{author:'昼落ち',license:'CC0',file:'Fujifilm_GFX100RF_25_oct_2025d.jpg'}}
   ].map(item=>({...item,width:1100}))
   const collection=[...vectors,...photos]
 
@@ -184,6 +211,73 @@ const FrameModels = (() => {
       block(x+14,y+11,w*.57,3,2,'#ffffff63')
     }
     c.save()
+    if(m.style==='pocket4p'){
+      const cx=m.width/2
+      // Gimbal mounting arms & dual-lens head (1-INCH + 3X)
+      block(cx-124,96,38,88,16,blend(cx-124,96,cx-86,96,['#2a2d32','#454a52','#1c1e22']),'#101114',3)
+      block(cx+86,96,38,88,16,blend(cx+86,96,cx+124,96,['#1c1e22','#454a52','#2a2d32']),'#101114',3)
+      block(cx-90,14,180,298,42,blend(cx-90,14,cx+90,14,['#1a1c20','#3c4047','#26292e','#16181b']),'#0e0f12',4)
+      // Upper 3X telephoto lens
+      disc(cx,94,54,'#121316');disc(cx,94,45,blend(cx-45,49,cx+45,139,['#383d44','#16181c','#26292e']))
+      const g1=c.createRadialGradient(cx-10,84,2,cx,94,28)
+      ;['#6fe2d4','#264860','#201a32','#0b0e12'].forEach((v,i)=>g1.addColorStop(i/3,v))
+      disc(cx,94,28,g1);block(cx-14,76,16,4,2,'#ffffff72')
+      label('3X',cx,148,14,'#d2d4d8','Consolas,monospace')
+      // Lower 1-INCH wide lens
+      disc(cx,226,64,'#101114');disc(cx,226,53,blend(cx-53,173,cx+53,279,['#3b4048','#15171b','#2b2e34']))
+      const g2=c.createRadialGradient(cx-12,214,3,cx,226,34)
+      ;['#9be0cf','#2a4966','#2d1c38','#090b0f'].forEach((v,i)=>g2.addColorStop(i/3,v))
+      disc(cx,226,34,g2);block(cx-18,204,20,5,2,'#ffffff78')
+      label('1-INCH',cx,292,13,'#c5c8ce','Consolas,monospace')
+      // Neck collar & rotating hinge
+      block(cx-64,312,128,84,18,blend(cx-64,312,cx+64,312,['#1b1d20','#363a40','#1b1d20']),'#0f1013',3)
+      // Lower grip chassis
+      block(cx-118,392,236,536,38,blend(cx-118,392,cx+118,392,['#1c1e22','#32363c','#23262b','#15171a']),'#0e0f12',4)
+      block(cx-104,614,208,298,28,leather(c,m.shell),'#121316',2)
+      // Rotating horizontal touchscreen housing
+      block(sx-22,sy-20,sw+44,sh+40,24,blend(sx,sy-20,sx,sy+sh+20,['#484c52','#15171a','#35383e']),'#0c0d0f',4)
+      block(sx-8,sy-8,sw+16,sh+16,16,'#090a0c')
+      // Grip controls: Q & C buttons, status LED, joystick, red-ring REC, OSMO badge
+      block(cx-78,634,62,48,14,'#26292e','#111215',2);label('Q',cx-47,658,19,'#cfd2d6')
+      block(cx+16,634,62,48,14,'#26292e','#111215',2);label('C',cx+47,658,19,'#cfd2d6')
+      block(cx-72,700,48,8,4,'#101214');disc(cx-78,704,4,'#78e89e')
+      button(cx-44,758,34,'');disc(cx-44,758,22,'#2d3036')
+      button(cx+46,758,28,'');disc(cx+46,758,18,'#1b1d20');c.beginPath();c.arc(cx+46,758,11,0,Math.PI*2);c.strokeStyle='#ff4229';c.lineWidth=3.5;c.stroke()
+      block(cx-90,828,180,68,18,'#212428','#121316',2)
+      label('OSMO',cx,862,22,'#5e636a','Arial')
+      c.restore();return
+    }
+    if(m.style==='zve1'){
+      const band=98
+      for(const x of [0,876]){block(x,band+10,44,42,15,'#646568','#242528',4);disc(x+22,band+31,11,'#151618')}
+      block(26,38,868,h-48,34,blend(26,38,894,38,['#141518','#2e3136','#1d1f23','#292c31','#121316']),'#0e0f12',4)
+      block(28,126,864,h-146,24,leather(c,m.shell),'#121316',3)
+      // Top hotshoe, mic capsule & ZV-E1 badge
+      block(196,18,162,24,7,'#3c3f44','#151618',3)
+      for(let i=0;i<5;i++)disc(468+i*14,56,3,'#777a80')
+      label('ZV-E1',98,68,17,'#d6d8dc','Consolas,monospace')
+      dial(708,16,138,'#e85a24')
+      // Vari-angle hinge + LCD bezel
+      block(sx-38,sy-16,32,sh+32,12,'#26282c','#101114',3)
+      block(sx-18,sy-18,sw+36,sh+36,16,blend(sx,sy-18,sx,sy+sh+18,['#46494f','#121316','#32353a']),'#0b0c0e',4)
+      block(sx-6,sy-6,sw+12,sh+12,8,'#070809')
+      // Sony right controls
+      const xc=(sx+sw+887)/2, yc=sy+sh*.60
+      block(xc-44,72,88,30,13,'#27292e','#101114',2);label('MENU',xc,87,13,'#e6e7ea')
+      button(xc-42,sy+26,20,'C2');button(xc-42,sy+90,22,'Fn')
+      wheel(xc-6,yc,66,'',['DISP','ISO','✦','⏱'])
+      button(xc-42,sy+sh-18,20,'▶');button(xc+36,sy+sh-18,20,'🗑')
+      c.restore();return
+    }
+    if(m.style==='cinephone'){
+      // Brushed titanium smartphone frame with side keys & dynamic island
+      block(18,14,444,h-28,68,blend(18,14,462,14,['#5d5b56','#9e9a92','#6d6a64','#a8a49b','#4c4a46']),'#262522',4)
+      block(24,20,432,h-40,62,'#101114','#2e2d2a',2)
+      // Side buttons
+      block(10,192,8,54,4,'#7a7770');block(10,276,8,82,4,'#7a7770');block(10,378,8,82,4,'#7a7770')
+      block(462,286,8,118,4,'#7a7770')
+      c.restore();return
+    }
     const xControl=(sx+sw+887)/2
     const yControl=sy+sh*.54
 

@@ -1,7 +1,10 @@
 const CameraRack=(()=>{
   const byId=id=>document.getElementById(id)
   const kindOf=model=>model.src?'photo':'vector'
-  const screen=s=>s.photos[s.pair?'lcd':'main'].image
+  const screen=s=>{
+    const item=s.photos[s.pair?'lcd':'main']
+    return item.thumbCanvas||item.image
+  }
   const previewWidth=288
 
   function card(model){

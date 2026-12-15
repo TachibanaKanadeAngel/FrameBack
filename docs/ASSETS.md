@@ -2,11 +2,11 @@
 
 ## 机身与标识
 
-内置的八款矢量机身（FUJIFILM X100VI、LEICA Q3、NIKON Zf、RICOH GR III、SONY α7C II、LUMIX S5M2、HASSELBLAD X2D 100C、CANON EOS R6 II）均在 `app/models.js` 中通过 Canvas 2D 路径、渐变、刻度和程序纹理绘制，不包含任何官方产品摄影或第三方位图资产。
+内置的 11 款矢量机身（FUJIFILM X100VI、LEICA Q3、NIKON Zf、RICOH GR III、SONY α7C II、LUMIX S5M2、HASSELBLAD X2D 100C、CANON EOS R6 II、SONY ZV-E1、DJI OSMO POCKET 4 Pro、PRO CAM · Cinema 16）均在 `app/models.js` 中通过 Canvas 2D 路径、渐变、刻度和程序纹理绘制，不包含任何官方产品摄影或第三方位图资产。
 
 ### 实拍机背素材
 
-20 款实拍机背均取自 Wikimedia Commons。每个编号对应一张 1100 px 宽的 `assets/cam-编号.webp` 和一张 288 px 宽的 `assets/mini-编号.webp`。两种尺寸沿用表内原作许可。处理包括沿机身外轮廓裁切、背景透明化、必要的透视校正和缩放，合成时将屏中照覆盖在标定的 LCD 区域。
+28 款实拍机背均取自 Wikimedia Commons。每个编号对应一张 1100 px 宽的 `assets/cam-编号.webp` 和一张 288 px 宽的 `assets/mini-编号.webp`。两种尺寸沿用表内原作许可。处理包括沿机身外轮廓裁切、背景透明化、必要的透视校正和缩放，合成时将屏中素材覆盖在标定的 LCD 区域。
 
 发布时请按对应许可保留署名、来源、许可链接和改动说明。导出面板可复制当前作品用到的素材信息。[Commons 素材再利用说明](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia)
 
@@ -32,6 +32,14 @@
 |z30|NIKON Z30|Phiarc|[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)|[原片](https://commons.wikimedia.org/wiki/File:Nikon_Z30_rear.jpg)|
 |t33|SONY Cyber-shot DSC-T33|DavidIvar|[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)|[原片](https://commons.wikimedia.org/wiki/File:SONY-Cyber-shot-dsc-T33-back.jpg)|
 |eos40d|CANON EOS 40D|Charles Lanteigne|[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)|[原片](https://commons.wikimedia.org/wiki/File:Canon_EOS_40D_back.jpg)|
+|z8|NIKON Z 8|昼落ち|[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)|[原片](https://commons.wikimedia.org/wiki/File:Nikon_Z_8_27_may_2023f.jpg)|
+|action5|DJI Osmo Action 5 Pro|Gannu03|[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)|[原片](https://commons.wikimedia.org/wiki/File:DJI_Osmo_Action_5_Pro_01.jpg)|
+|fx100vi|FUJIFILM X100VI|昼落ち|[CC0](https://creativecommons.org/publicdomain/zero/1.0/)|[原片](https://commons.wikimedia.org/wiki/File:Fujifilm_X100VI_25_may_2024d.jpg)|
+|r5|CANON EOS R5|Christoffer Hjeltnes Støle|[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)|[原片](https://commons.wikimedia.org/wiki/File:Rear_view_of_the_Canon_EOS_R5.jpg)|
+|r6m3|CANON EOS R6 Mark III|昼落ち|[CC0](https://creativecommons.org/publicdomain/zero/1.0/)|[原片](https://commons.wikimedia.org/wiki/File:Canon_EOS_R6_Mark_III_26_nov_2025f.jpg)|
+|zr|NIKON ZR · Z CINEMA|昼落ち|[CC0](https://creativecommons.org/publicdomain/zero/1.0/)|[原片](https://commons.wikimedia.org/wiki/File:Nikon_ZR_27_nov_2025e.jpg)|
+|xhf1|FUJIFILM X half (X-HF1)|昼落ち|[CC0](https://creativecommons.org/publicdomain/zero/1.0/)|[原片](https://commons.wikimedia.org/wiki/File:Fujifilm_X-HF1_4_jul_2025f.jpg)|
+|gfx100rf|FUJIFILM GFX100RF|昼落ち|[CC0](https://creativecommons.org/publicdomain/zero/1.0/)|[原片](https://commons.wikimedia.org/wiki/File:Fujifilm_GFX100RF_25_oct_2025d.jpg)|
 
 图鉴 `docs/camera-backs.jpg` 按上表顺序展示各款实拍机背。每张图的 LCD 区域叠加了内置的日落样片，摄影作者和许可列在图下，原片及许可全文链接见上表。索尼 α7 II 的完整署名为 © Roman Eisele / [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
 
@@ -60,6 +68,14 @@
 |z30|8ac7f007942cd4d04837c8ade91073e36f9eb616ec743ae2ae286af85b547f2c|ff33e32081007a062ee54e6d1aa93f0904eb9d28a66a8868697a011c125606e1|
 |t33|affaa2825522eb3a6a096de99b8ee7934f521b01db1f0a007bf218a62bcbf8c4|16fd749e953295d6dd30e0cefead82d1c08257ebc58a962ca8de664887dbe161|
 |eos40d|1dd673ae36a67ba9eea78fdb723174eaa7d0ea2810f25a328af19df66751d86b|d587cce310e8715bf43f3fabfc1dc8ecaa9a5662be082d0a3f6fa48627aa61a2|
+|z8|f6c0db62899f8ac0c47f806317c7273e62b7bd561db0d7da45f1d430c621cfcb|28a31191a74b61f30d3a8b796858d307d3cd640ad48d8475d3534cbd08ea4e1d|
+|action5|f4bb7321b9b72542b81ca29b6688e505af401a34575828a1244d958523a1971f|f1be867f4b7ba7bd876cf785e4c631e62f9fc14b3814f794aa00ea9c7fb9d4c4|
+|fx100vi|cbaf2d40f2737390648d3615e42dc650d646f665ad9ac3f630141f3239cbc780|4124b7f0ea4c21f097bd7e788b1d47c461e15c276330b7bd81d8d9a9650c167f|
+|r5|940886dd44985c507bc02b8b84a65b94874cef8889e73bda1d7d4f605cbf0d5b|0bf853a3a56563f0d5233b61cffba989bba271a18c116dbea90ccc6d5b74a4a5|
+|r6m3|38ecbea81db40e9fbd2bb6148505469ed62e615febedaf53559637af33f2d6cb|3eaaab82703563fe5b4a202a4bece9a6039ffdb4736168263ca6789404671525|
+|zr|4d842f4bbe963f37cff746f1622c4947f14326c936cf3566e6f5f2ee3b102cb8|8c403b9ded560b82df27f6eda0a031b94804f38f16c0f3d1d318051605be2169|
+|xhf1|75a000ae41227b01e6bc6e77e561d117f049d3ce0ec9b315c50d598ee41cf33b|80da3cb8012c248e4390c5024dfcc96b7c862640a0b7d03d00c595f41436dca9|
+|gfx100rf|245e02a01bb076af19d2a8a92c28663b0fb477dd651119ec63c689836398b4b8|7e558e65d4a19217744f78e0014d234452697373f5e3e36081ab7a0346bb5f80|
 
 </details>
 

@@ -1,8 +1,48 @@
 const Paper = (()=>{
+  const isVideo=el=>!!(el && 'videoWidth' in el)
+  const ready=el=>!!(el && (el.videoWidth>0 || el.width>0) && (!('readyState' in el) || el.readyState>=2))
+  // Shutter freeze: active only on a single live video, after the marked frame.
+  function shutterView(s){
+    if(!s||s._shutterDisabled)return null
+    const cfg=Timeline.shutterConfig(s)
+    if(!cfg||!cfg.valid||cfg.mode==='sync'||!s.shutter?.frame)return null
+    const now=s._shutterNow!=null?s._shutterNow:(s.photos.main.video?.currentTime??-Infinity)
+    if(!(now>=cfg.markSec-1e-3))return null
+    return {cfg,lcd:cfg.mode==='lcd',main:cfg.mode==='main',frame:s.shutter.frame}
+  }
+  function lcdImage(s){
+    const sv=shutterView(s)
+    if(sv?.lcd)return sv.frame
+    if(!s.pair && Math.abs(s.lcdDelay||0)>.01 && ready(s.photos.main.delayImage)){
+      return s.photos.main.delayImage
+    }
+    return (s.pair?s.photos.lcd:s.photos.main).image
+  }
+  function mainImage(s){
+    const sv=shutterView(s)
+    if(sv?.main)return sv.frame
+    return s.photos.main.image
+  }
+  function snapshot(src,maxSide=2048){
+    const w=src?.videoWidth||src?.width||1,h=src?.videoHeight||src?.height||1
+    const k=Math.min(1,maxSide/Math.max(w,h))
+    const c=surface(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)))
+    const g=c.getContext('2d')
+    g.imageSmoothingQuality='high'
+    try{g.drawImage(src,0,0,c.width,c.height)}catch{}
+    return c
+  }
   function surface(w,h){
     const c=document.createElement('canvas')
     c.width=Math.max(1,Math.ceil(w))
     c.height=Math.max(1,Math.ceil(h))
+    return c
+  }
+  function resizeSurface(c,w,h){
+    const cw=Math.max(1,Math.ceil(w)),ch=Math.max(1,Math.ceil(h))
+    if(!c)return surface(cw,ch)
+    if(c.width!==cw || c.height!==ch){c.width=cw;c.height=ch}
+    else c.getContext('2d').clearRect(0,0,cw,ch)
     return c
   }
   function box(g,r,fill){
@@ -27,6 +67,7 @@ const Paper = (()=>{
     airy:'rgba(232,246,244,.12)'
   }
   function photo(g,src,r,view,mode,look='none') {
+    if(!ready(src))return
     const f=lookFilters[look]
     const hasFilter='filter' in g
     if(f && hasFilter){
@@ -52,28 +93,46 @@ const Paper = (()=>{
     }
   }
   const backgrounds=new WeakMap()
+  const washPool=[null,null,null]
+  let lastWash=null
   function wash(src,strength){
-    const prev=backgrounds.get(src)
-    if(prev?.strength===strength)return prev.image
-    const a=src.width/src.height
+    if(!ready(src))return surface(2,2)
+    const live=isVideo(src)
+    if(!live){
+      const prev=backgrounds.get(src)
+      if(prev?.strength===strength)return prev.image
+    }else if(lastWash && lastWash.src===src && lastWash.strength===strength && Math.abs((lastWash.time??-1)-(src.currentTime??-2))<1e-4 && washPool[2]){
+      return washPool[2]
+    }
+    const sw=src.videoWidth||src.width||1,sh=src.videoHeight||src.height||1
+    const a=sw/sh
     const edge=14+Math.round(210*(1-strength)**2)
-    const first=surface(Math.min(edge*a,edge),Math.min(edge/a,edge))
+    const make=live?(i,w,h)=>(washPool[i]=resizeSurface(washPool[i],w,h)):(_,w,h)=>surface(w,h)
+    const first=make(0,Math.min(edge*a,edge),Math.min(edge/a,edge))
     const k=first.getContext('2d')
     k.imageSmoothingQuality='high'
     k.drawImage(src,0,0,first.width,first.height)
-    const second=surface(first.width*2,first.height*2)
+    const second=make(1,first.width*2,first.height*2)
     const b=second.getContext('2d')
     b.drawImage(first,0,0,second.width,second.height)
     // Extra resampling works on browsers without canvas filter support.
-    const image=surface(480*Math.min(1,a),480*Math.min(1,1/a))
+    const image=make(2,480*Math.min(1,a),480*Math.min(1,1/a))
     const c=image.getContext('2d')
     if('filter' in c)c.filter='blur('+(1+strength*13)+'px)'
     const bleed=48
     c.drawImage(second,-bleed,-bleed,image.width+bleed*2,image.height+bleed*2)
-    backgrounds.set(src,{strength,image})
+    if('filter' in c)c.filter='none'
+    if(!live)backgrounds.set(src,{strength,image})
+    else lastWash={src,strength,time:src.currentTime}
     return image
   }
   let grain
+  const grainPatterns=new WeakMap()
+  function grainPattern(g){
+    let p=grainPatterns.get(g)
+    if(!p){p=g.createPattern(texture(),'repeat');grainPatterns.set(g,p)}
+    return p
+  }
   function texture(){
     if(grain)return grain
     grain=surface(181,181)
@@ -101,15 +160,18 @@ const Paper = (()=>{
     return stripCache
   }
 
-  let lastPalette
+  let lastPalette,paletteSample
   function palette(imgA,imgB){
-    if(!imgA)return ['#d9cbb4','#c74621','#354b5e','#7d8a7e','#2b2a29']
-    if(lastPalette && lastPalette.a===imgA && lastPalette.b===imgB)return lastPalette.colors
-    const sample=surface(24,24)
+    if(!ready(imgA))return ['#d9cbb4','#c74621','#354b5e','#7d8a7e','#2b2a29']
+    const live=isVideo(imgA)||isVideo(imgB)
+    if(!live && lastPalette && lastPalette.a===imgA && lastPalette.b===imgB)return lastPalette.colors
+    if(!paletteSample)paletteSample=surface(24,24)
+    const sample=paletteSample
     const g=sample.getContext('2d',{willReadFrequently:true})
     const buckets=new Map()
     const list=imgB && imgB!==imgA ? [imgA,imgB] : [imgA]
     for(const img of list){
+      if(!ready(img))continue
       try{
         g.clearRect(0,0,24,24)
         g.drawImage(img,0,0,24,24)
@@ -143,7 +205,7 @@ const Paper = (()=>{
     }
     const toHex=c=>'#'+[c.r,c.g,c.b].map(v=>v.toString(16).padStart(2,'0')).join('')
     const colors=picked.length?picked.map(toHex):['#d9cbb4','#c74621','#354b5e','#7d8a7e','#2b2a29']
-    lastPalette={a:imgA,b:imgB,colors}
+    if(!live)lastPalette={a:imgA,b:imgB,colors}
     return colors
   }
 
@@ -161,14 +223,72 @@ const Paper = (()=>{
     return canvas
   }
 
-  function drawHud(g,r,s){
+  const MODEL_APERTURES={
+    xe1:2.8,ts3:3.3,m10:2,ep1:3.5,wx80:3.3,grd2:2.4,gh5:2.8,
+    ixus50:2.8,k7:3.5,j25:3.1,x1:2.8,f1:2.8,ixus132:3.2,z30:3.5,t33:3.5,eos40d:2.8
+  }
+  function resolveAperture(s,m=null){
+    if(typeof m?.aperture==='number'&&Number.isFinite(m.aperture)&&m.aperture>=0.7&&m.aperture<=64){
+      return {value:PhotoMeta.formatAperture(m.aperture),source:'custom',label:'自定义'}
+    }
+    if(s.exif!==false){
+      const manual=PhotoMeta.parseAperture(s.wmMeta)
+      if(manual)return {value:manual,source:'manual',label:'手填参数'}
+    }
+    if(s.wmSource!=='body'){
+      const lcdM=(s.pair?s.photos?.lcd?.meta:s.photos?.main?.meta)||null
+      const mainM=s.photos?.main?.meta||null
+      const exifAp=lcdM?.aperture||mainM?.aperture
+      if(typeof exifAp==='number'&&Number.isFinite(exifAp)&&exifAp>0&&exifAp<=64){
+        return {value:PhotoMeta.formatAperture(exifAp),source:'exif',label:'照片 EXIF'}
+      }
+    }
+    const lensAp=PhotoMeta.parseAperture(s.model?.lens)
+    if(lensAp)return {value:lensAp,source:'lens',label:(s.model?.name?s.model.name+' ':'')+'镜头'}
+    const modelAp=MODEL_APERTURES[s.model?.id]
+    if(modelAp)return {value:modelAp,source:'model',label:(s.model?.name||'机身')+' 默认'}
+    return {value:2.8,source:'default',label:'默认光圈'}
+  }
+
+  function frostedPanel(g,r,radius,{backdrop=null,backdropRect=null,tint='rgba(16,20,26,.42)',border='rgba(255,255,255,.32)',sheen=.18,borderWidth=1}={}){
+    g.save()
+    mask(g,r,radius)
+    if(backdrop&&backdropRect)g.drawImage(backdrop,backdropRect.x,backdropRect.y,backdropRect.w,backdropRect.h)
+    box(g,r,tint)
+    if(sheen>0){
+      const glow=g.createLinearGradient(0,r.y,0,r.y+r.h)
+      glow.addColorStop(0,`rgba(255,255,255,${sheen})`)
+      glow.addColorStop(.5,`rgba(255,255,255,${(sheen*.18).toFixed(3)})`)
+      glow.addColorStop(1,'rgba(0,0,0,.08)')
+      box(g,r,glow)
+    }
+    g.restore()
+    if(border){
+      g.save()
+      g.strokeStyle=border
+      g.lineWidth=borderWidth
+      g.beginPath();g.roundRect(r.x,r.y,r.w,r.h,radius);g.stroke()
+      g.restore()
+    }
+  }
+
+  function formatHudClock(sec){
+    const s=Math.max(0,Number(sec)||0)
+    const tenth=Math.floor(s*10+1e-6)
+    const total=Math.floor(tenth/10),m=Math.floor(total/60),w=total%60
+    return String(m).padStart(2,'0')+':'+String(w).padStart(2,'0')+'.'+(tenth%10)
+  }
+  function drawHud(g,r,s,m=null){
     const lcdPhoto=s.pair?s.photos.lcd:s.photos.main
     const meta=lcdPhoto?.meta
+    const isVid=lcdPhoto?.kind==='video'
+    const sv=shutterView(s)
+    const frozen=!!sv?.lcd
     const barH=r.h*.135
     const y0=r.y+r.h-barH
     const scrim=g.createLinearGradient(0,y0-barH*.35,0,r.y+r.h)
     scrim.addColorStop(0,'rgba(0,0,0,0)')
-    scrim.addColorStop(1,'rgba(0,0,0,.68)')
+    scrim.addColorStop(1,'rgba(10,14,18,.62)')
     g.fillStyle=scrim
     g.fillRect(r.x,y0-barH*.35,r.w,barH*1.35)
     const fs=Math.min(barH*.44,r.w*.036)
@@ -176,17 +296,19 @@ const Paper = (()=>{
     const pad=r.w*.038
     g.textBaseline='middle'
     g.font='600 '+fs*.88+'px Consolas,monospace'
-    // Left badge: AF-S / RAW
-    const tag='AF-S'
-    const tw=g.measureText(tag).width+fs*.75
-    g.strokeStyle='rgba(255,255,255,.68)'
-    g.lineWidth=fs*.08
-    g.beginPath()
-    g.roundRect(r.x+pad,cy-fs*.62,tw,fs*1.24,fs*.22)
-    g.stroke()
-    g.fillStyle='rgba(255,255,255,.92)'
+    // Left badge: REC / frozen HOLD / AF-S frosted pill
+    const tag=isVid?(frozen?'HOLD':'REC'):'AF-S'
+    const dotSpace=isVid?fs*.68:0
+    const tw=g.measureText(tag).width+fs*.75+dotSpace
+    frostedPanel(g,{x:r.x+pad,y:cy-fs*.62,w:tw,h:fs*1.24},fs*.24,
+      {tint:'rgba(14,18,24,.44)',border:'rgba(255,255,255,.58)',sheen:.16,borderWidth:fs*.08})
+    if(isVid&&!frozen){
+      g.fillStyle='#ff3b30'
+      g.beginPath();g.arc(r.x+pad+fs*.52,cy,fs*.24,0,Math.PI*2);g.fill()
+    }
+    g.fillStyle='rgba(255,255,255,.94)'
     g.textAlign='center'
-    g.fillText(tag,r.x+pad+tw/2,cy+fs*.04)
+    g.fillText(tag,r.x+pad+(tw+dotSpace)/2,cy+fs*.04)
 
     // Right battery icon
     const bw=fs*1.45,bh=fs*.82
@@ -198,17 +320,39 @@ const Paper = (()=>{
     g.fillStyle='#8ee89f'
     g.fillRect(bx+fs*.16,by+fs*.16,(bw-fs*.32)*.78,bh-fs*.32)
 
-    // Center: real LCD EXIF HUD or authentic EV metering scale
+    // Center: real LCD EXIF HUD, live REC timecode, manual exposure, or EV metering scale
     g.textAlign='center'
     g.font='600 '+fs+'px Consolas,monospace'
-    const hudItems=meta?.hud?.length?meta.hud:null
+    // One master switch hides camera exposure data on paper, LCD HUD and motion readouts.
+    let hudItems=s.exif!==false&&meta?.hud?.length?meta.hud:null
+    if(!hudItems&&s.exif!==false&&(s.wmMeta||'').trim()){
+      const parsed=PhotoMeta.hudFromText(s.wmMeta,m?.aperture||null)
+      if(parsed.length)hudItems=parsed
+    }else if(hudItems&&m?.aperture&&s.exif!==false){
+      hudItems=PhotoMeta.patchHudAperture(hudItems,m.aperture)
+    }
     if(hudItems){
       g.fillStyle='rgba(255,255,255,.94)'
       const text=hudItems.join('   ')
       g.fillText(text,r.x+r.w/2,cy+fs*.04,r.w-pad*2-tw-bw-fs*1.4)
+    }else if(isVid){
+      const vid=!s.pair&&Math.abs(s.lcdDelay||0)>.01&&s.photos.main.delayImage?s.photos.main.delayImage:lcdPhoto.video
+      const tCur=frozen?sv.cfg.markSec:(vid?.currentTime??0)
+      const resH=Math.max(lcdPhoto.width||0,lcdPhoto.height||0)
+      const qTag=resH>=3800?'4K':resH>=1900?'1080P':'HD'
+      g.fillStyle='rgba(255,255,255,.94)'
+      g.fillText(formatHudClock(tCur)+'   '+qTag,r.x+r.w/2,cy+fs*.04,r.w-pad*2-tw-bw-fs*1.4)
     }else{
       const cx=r.x+r.w/2
       const span=Math.min(r.w*.34,fs*11)
+      if(m?.aperture&&cx-span*.65-(r.x+pad+tw)>fs*2.4){
+        g.save()
+        g.textAlign='left'
+        g.fillStyle='rgba(255,255,255,.92)'
+        g.font='600 '+fs*.92+'px Consolas,monospace'
+        g.fillText('F'+PhotoMeta.formatAperture(m.aperture),r.x+pad+tw+fs*.65,cy+fs*.04)
+        g.restore()
+      }
       g.fillStyle='rgba(255,255,255,.78)'
       g.font='500 '+fs*.82+'px Consolas,monospace'
       g.fillText('−2',cx-span*.56,cy)
@@ -223,8 +367,8 @@ const Paper = (()=>{
     }
   }
 
-  function camera(g,p,s,lcd,anim){
-    const {body:b,screen:r,turn,scale}=p
+  function drawBody(g,p,s){
+    const {body:b,turn,scale}=p
     const lens=chassis(s.model,scale)
     if(lens){
       g.save()
@@ -238,16 +382,23 @@ const Paper = (()=>{
       g.drawImage(lens,0,0,s.model.width*scale,s.model.height*scale)
       g.restore()
     }
+  }
 
-    g.save()
-    mask(g,r,Math.min(r.w,r.h)*(s.model.custom?0:s.model.src?.005:.011))
+  function displayPhoto(g,r,s,lcd,fit){
     box(g,r,'#0c0c0d')
-    const fit=Session.adapt(s,'lcd')
     if(s.fit==='auto' && fit==='contain'){
       photo(g,wash(lcd,.79),r,{x:0,y:0,z:1},'cover',s.look)
       box(g,r,'#09101975')
     }
     photo(g,lcd,r,s.lcd,fit,s.look)
+  }
+  function camera(g,p,s,lcd,anim){
+    const r=p.screen
+    drawBody(g,p,s)
+    g.save()
+    const corner=s.model.windowRadius?s.model.windowRadius*p.scale:Math.min(r.w,r.h)*(s.model.custom?0:s.model.src?.005:.011)
+    mask(g,r,corner)
+    displayPhoto(g,r,s,lcd,Session.adapt(s,'lcd'))
     if(s.gloss){
       const grad=g.createLinearGradient(r.x,r.y,r.x+r.w*.55,r.y+r.h)
       grad.addColorStop(0,'#ffffff37')
@@ -290,7 +441,7 @@ const Paper = (()=>{
     g.restore()
   }
 
-  function resolveMeta(s){
+  function resolveMeta(s,m=null){
     const mainObj=s.photos.main
     const lcdObj=s.pair?s.photos.lcd:s.photos.main
     const mainM=mainObj.meta||PhotoMeta.empty()
@@ -318,7 +469,12 @@ const Paper = (()=>{
       if(gap)time=gap.label
       else if(active.takenAt)time=active.takenAt.full
     }
-    return {camera,lens,specs,time,gap,accent:s.model.accent||'#eb592e',hasCamera:!!(customCam||active.camera||s.model.fullName)}
+    return {
+      camera,lens,specs,time,gap,
+      accent:s.model.accent||'#eb592e',
+      hasCamera:!!(customCam||active.camera||s.model.fullName),
+      aperture:resolveAperture(s,m)
+    }
   }
 
   function drawPaletteDots(g,x,y,radius,colors,align='left',border='rgba(0,0,0,.12)'){
@@ -506,6 +662,56 @@ const Paper = (()=>{
       if(s.paletteStrip){
         drawPaletteDots(g,r.x+r.w-pad,baseY-unit*(info.specs?.058:.034),unit*.0075,colors,'right','rgba(255,255,255,.35)')
       }
+      return
+    }
+
+    if(wm==='frost'){
+      const unit=Math.min(r.x*2+r.w,r.y+r.h+footer+margin)
+      const pillY=r.y+r.h+unit*.024
+      const pillH=unit*.092
+      const pill={x:r.x,y:pillY,w:r.w,h:pillH}
+      const rim=g.createLinearGradient(pill.x,pill.y,pill.x+pill.w,pill.y+pill.h)
+      rim.addColorStop(0,'rgba(255,255,255,.62)')
+      rim.addColorStop(.5,'rgba(255,255,255,.32)')
+      rim.addColorStop(1,'rgba(255,255,255,.20)')
+      frostedPanel(g,pill,pillH*.36,{tint:'rgba(16,20,26,.44)',border:rim,sheen:.22,borderWidth:Math.max(1,unit*.0018)})
+      const pad=pillH*.34
+      const cy=pillY+pillH*.5
+      const hasDots=s.paletteStrip && colors.length
+      const sub=info.time
+      const yTop=sub?cy-pillH*.14:cy
+      const leftMax=r.w*(hasDots?.31:(info.specs?.40:.52))
+      const rightMax=r.w*(hasDots?.33:.48)
+      g.fillStyle=info.accent
+      g.beginPath();g.arc(r.x+pad+pillH*.075,yTop,pillH*.075,0,Math.PI*2);g.fill()
+      g.fillStyle='rgba(255,255,255,.96)'
+      g.textBaseline='middle'
+      g.textAlign='left'
+      g.font='600 '+pillH*.27+'px '+family
+      g.fillText(s.caption||'FrameBack',r.x+pad+pillH*.25,yTop,leftMax)
+      if(sub){
+        g.fillStyle='rgba(255,255,255,.70)'
+        g.font='500 '+pillH*.15+'px '+mono
+        g.fillText(sub,r.x+pad+pillH*.25,cy+pillH*.18,leftMax)
+      }
+      if(hasDots){
+        drawPaletteDots(g,r.x+r.w*.5,cy,pillH*.055,colors,'center','rgba(255,255,255,.38)')
+      }
+      g.textAlign='right'
+      const rx=r.x+r.w-pad
+      if(info.specs && info.hasCamera){
+        g.fillStyle='rgba(255,255,255,.95)'
+        g.font='600 '+pillH*.19+'px '+family
+        g.fillText(info.camera,rx,cy-pillH*.14,rightMax)
+        g.fillStyle='rgba(255,255,255,.72)'
+        g.font='500 '+pillH*.155+'px '+mono
+        g.fillText(info.specs,rx,cy+pillH*.17,rightMax)
+      }else{
+        g.fillStyle='rgba(255,255,255,.88)'
+        g.font='500 '+pillH*.19+'px '+family
+        const rightText=info.specs||(info.hasCamera?info.camera:'FRAMEBACK    /    '+s.model.name)
+        g.fillText(rightText,rx,cy,rightMax)
+      }
     }
   }
 
@@ -541,20 +747,41 @@ const Paper = (()=>{
     }
   }
 
-  function draw(canvas,s,time=null,highlight=null) {
+  function scene(canvas,s,p,{anim=null,includeCamera=false}={}) {
     const w=canvas.width,h=canvas.height
-    const p=Framing.place(s,w,h)
     const {art,back,main,wm}=p
-    const anim=time===null?null:exposure(time)
     const g=canvas.getContext('2d')
-    const lcd=(s.pair?s.photos.lcd:s.photos.main).image
-    const src=s.photos.main.image
+    const lcd=lcdImage(s)
+    const src=mainImage(s)
     const mainLook=s.lookScope==='all'?s.look:'none'
     g.save()
     g.imageSmoothingQuality='high'
-    g.fillStyle=wm==='film'?'#141416':wm==='studio'?'#fcfbf8':'#fffdf7'
-    g.fillRect(0,0,w,h)
-    mask(g,art)
+    if(wm==='frost'){
+      const bgSrc=s.backdrop==='main'?src:lcd
+      const blurred=wash(bgSrc,Math.max(.82,s.blur||.85))
+      const full={x:0,y:0,w,h}
+      photo(g,blurred,full,{x:0,y:0,z:1.06},'cover',s.look==='none'?'none':s.look)
+      const veil=g.createLinearGradient(0,0,w,h)
+      veil.addColorStop(0,'rgba(248,251,255,.30)')
+      veil.addColorStop(.55,'rgba(238,243,248,.18)')
+      veil.addColorStop(1,'rgba(16,20,26,.22)')
+      box(g,full,veil)
+      g.save()
+      g.globalAlpha=.055
+      box(g,full,grainPattern(g))
+      g.restore()
+      g.save()
+      g.shadowColor='rgba(10,14,20,.28)'
+      g.shadowBlur=Math.min(w,h)*.032
+      g.shadowOffsetY=Math.min(w,h)*.012
+      g.fillStyle='rgba(255,255,255,.16)'
+      g.beginPath();g.roundRect(art.x,art.y,art.w,art.h,p.radius||0);g.fill()
+      g.restore()
+    }else{
+      g.fillStyle=wm==='film'?'#141416':wm==='studio'?'#fcfbf8':'#fffdf7'
+      g.fillRect(0,0,w,h)
+    }
+    mask(g,art,p.radius||0)
     box(g,art,s.color)
     const float=s.layout==='float'
     if(!float){
@@ -573,7 +800,7 @@ const Paper = (()=>{
       if(s.grain){
         g.save()
         g.globalAlpha=.075
-        box(g,back,g.createPattern(texture(),'repeat'))
+        box(g,back,grainPattern(g))
         g.restore()
       }
     }
@@ -604,13 +831,37 @@ const Paper = (()=>{
       photo(g,src,main,view,'cover',mainLook)
       g.restore()
     }else photo(g,src,main,view,'cover',mainLook)
-    camera(g,p,s,lcd,anim)
-    if(anim?.flare)box(g,art,'rgba(255,253,239,'+anim.flare*.8+')')
+    if(includeCamera){
+      camera(g,p,s,lcd,anim)
+      if(anim?.flare)box(g,art,'rgba(255,253,239,'+anim.flare*.8+')')
+    }
     g.restore()
-    if(wm!=='none'){
+    if(wm==='frost'){
+      g.save()
+      const bevel=g.createLinearGradient(art.x,art.y,art.x+art.w,art.y+art.h)
+      bevel.addColorStop(0,'rgba(255,255,255,.68)')
+      bevel.addColorStop(.5,'rgba(255,255,255,.32)')
+      bevel.addColorStop(1,'rgba(255,255,255,.22)')
+      g.strokeStyle=bevel
+      g.lineWidth=Math.max(1.2,Math.min(w,h)*.0018)
+      g.beginPath();g.roundRect(art.x,art.y,art.w,art.h,p.radius||0);g.stroke()
+      g.restore()
+    }
+  }
+  function imprint(g,p,s){
+    if(p.wm!=='none'){
+      const lcd=lcdImage(s)
+      const src=mainImage(s)
       const colors=s.paletteStrip?palette(lcd,src):[]
       g.save();drawWatermark(g,p,s,colors);g.restore()
     }
+  }
+  function draw(canvas,s,time=null,highlight=null) {
+    const p=Framing.place(s,canvas.width,canvas.height)
+    const anim=time===null?null:exposure(time)
+    const g=canvas.getContext('2d')
+    scene(canvas,s,p,{anim,includeCamera:true})
+    imprint(g,p,s)
     if(highlight && anim===null){
       drawHighlight(g,p,highlight)
     }
@@ -626,5 +877,5 @@ const Paper = (()=>{
     g.imageSmoothingQuality='high'
     camera(g,Framing.place(s,width,height),s,lcd,null)
   }
-  return {draw,surface,exposure,palette,previewBody}
+  return {draw,surface,exposure,palette,previewBody,scene,drawBody,displayPhoto,drawHud,imprint,mask,frostedPanel,wash,texture,resolveMeta,resolveAperture,lcdImage,mainImage,snapshot,shutterView,ready}
 })()

@@ -15,12 +15,15 @@ const fits=(a,b)=>b.x>=a.x-1e-5 && b.y>=a.y-1e-5 &&
 
 test('photo and vector models have distinct recipes and retain earlier aliases',()=>{
   assert.equal(new Set(collection.map(m=>m.id)).size,collection.length)
-  assert.equal(collection.filter(m=>m.src).length,20)
-  assert.equal(collection.filter(m=>!m.src).length,8)
+  assert.equal(collection.filter(m=>m.src).length,28)
+  assert.equal(collection.filter(m=>!m.src).length,11)
   assert.equal(find('q3').fullName,'LEICA Q3')
   assert.equal(find('a7m2').fullName,'SONY α7 II')
   assert.equal(find('XE1').fullName,'FUJIFILM X-E1')
   assert.equal(find('pine').id,'zf')
+  assert.equal(find('action5').fullName,'DJI Osmo Action 5 Pro')
+  assert.equal(find('pocket3').id,'pocket4p')
+  assert.equal(find('zve1').fullName,'SONY ZV-E1')
 })
 test('full-size and preview WebPs have calibrated dimensions, alpha and documented sources',()=>{
   const docs=readFileSync(resolve(__dirname,'../docs/ASSETS.md'),'utf8')
@@ -54,6 +57,8 @@ test('credits follow the selected body and visible photos only',()=>{
       assert.match(entries[0].terms,/^https:\/\/creativecommons\.org\/(licenses|publicdomain)\//)
     }
     assert.equal(credits({model,photos,pair:true}).length,entries.length+1)
+      assert.equal(credits({model,photos,pair:true},true).length,1)
+      assert.equal(credits({model,photos,pair:false},true).length,0)
   }
   assert.equal(credits({model:{custom:true},photos,pair:false}).length,0)
 })
@@ -70,9 +75,9 @@ test('every model and LCD stays within its panel at both drag limits',()=>{
     if(layout==='side')assert.equal(p.back.x+p.back.w,p.main.x)
   }
 })
-test('all five watermark styles keep canvas geometry valid and non-overlapping',()=>{
+test('all six watermark styles keep canvas geometry valid and non-overlapping',()=>{
   const model=collection[0]
-  for(const watermark of ['classic','studio','film','overlay','none']){
+  for(const watermark of ['classic','studio','film','overlay','frost','none']){
     const s={model,layout:'stack',rotate:'auto',ratio:.8,body:{x:0,y:0,z:.81},split:.53,watermark}
     const [w,h]=Framing.size(s,2048)
     const p=Framing.place(s,w,h)
@@ -81,6 +86,7 @@ test('all five watermark styles keep canvas geometry valid and non-overlapping',
     assert.ok(fits(p.art,p.back) && fits(p.art,p.main))
     assert.ok(fits(p.back,p.body) && fits(p.body,p.screen))
     if(watermark==='film')assert.ok(p.header>0 && p.footer>0)
+    if(watermark==='frost')assert.ok(p.radius>0 && p.margin>0 && p.footer>0)
     if(watermark==='overlay'||watermark==='none')assert.equal(p.margin,0)
   }
 })
@@ -211,13 +217,13 @@ test('page scripts use a shared scope without conflicting declarations',()=>{
   assert.equal(vm.runInContext("Session.zoom('body',2)",ctx),1)
   assert.equal(vm.runInContext("Paper.exposure(.41).iris",ctx),1)
 })
-test('Paper.draw renders all watermarks, paletteStrip, HUD, and mono fallback without errors',()=>{
+test('render stills and all shots with HUD, birds, foreground, watermark styles and filter fallback',()=>{
   const root=resolve(__dirname,'..')
   const makeCtx=(withFilter)=>{
     const ops=[]
     const g={
       imageSmoothingQuality:'high',fillStyle:'',strokeStyle:'',lineWidth:1,font:'',textAlign:'',textBaseline:'',globalAlpha:1,globalCompositeOperation:'source-over',shadowBlur:0,shadowOffsetY:0,shadowColor:'',
-      save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},arc(){},roundRect(){},clip(){},fill(){},stroke(){},clearRect(){},
+      save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},bezierCurveTo(){},arc(){},roundRect(){},clip(){},fill(){},stroke(){},clearRect(){},
       fillRect(){},strokeRect(){},setLineDash(){},drawImage(){},fillText(t,x,y,m){ops.push({t,x,y,m})},measureText(t){return{width:String(t).length*6}},
       createLinearGradient(){return{addColorStop(){}}},createRadialGradient(){return{addColorStop(){}}},createPattern(){return{}},
       putImageData(){},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},
@@ -233,7 +239,7 @@ test('Paper.draw renders all watermarks, paletteStrip, HUD, and mono fallback wi
       return {width:100,height:100,getContext(){return new Proxy(g,{set(t,p,v){if(p==='globalCompositeOperation'&&v==='saturation')satUsed=true;t[p]=v;return true}})}}
     }}
     const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
-    for(const file of ['app/models.js','app/geometry.js','app/session.js','app/metadata.js','app/paint.js']){
+    for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js','app/motion.js','app/film.js']){
       vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
     }
     const img={width:2400,height:1600,src:'sunset.jpg'}
@@ -247,9 +253,14 @@ test('Paper.draw renders all watermarks, paletteStrip, HUD, and mono fallback wi
         const s=Session.newState({main:{image:globalThis.__img2,info:'',meta:PhotoMeta.empty()},lcd:{image:globalThis.__img,info:'',meta:PhotoMeta.empty()}},m);
         Paper.previewBody(globalThis.__target,m,s.photos.lcd.image,'none');
         Paper.draw(globalThis.__target,s);
+        for(const shot of Object.keys(Motion.shots)){
+          const config={...Motion.setup('ccd'),shot,birds:true,layer:[globalThis.__img,globalThis.__img2]};
+          const draw=Film.create(globalThis.__target,s,config);
+          for(const t of [0,.42,1])draw(t);
+        }
       })()`,Object.assign(ctx,{__img:img,__img2:img2,__target:target}))
     }
-    for(const wm of ['classic','studio','film','overlay','none']){
+    for(const wm of ['classic','studio','film','overlay','frost','none']){
       const {g}=makeCtx(withFilter)
       const target={width:1080,height:1350,getContext(){return new Proxy(g,{set(t,p,v){if(p==='globalCompositeOperation'&&v==='saturation')satUsed=true;t[p]=v;return true}})}}
       vm.runInContext(`(()=>{
@@ -286,4 +297,220 @@ test('offline build embeds every camera, thumbnail and sample',()=>{
   }finally{
     rmSync(folder,{recursive:true,force:true})
   }
+})
+test('muxMp4 writes valid ftyp, moov and mdat boxes for constant 30fps video',async()=>{
+  const ctx=vm.createContext({Uint8Array,DataView,Blob,Math,Array})
+  vm.runInContext(readFileSync(resolve(__dirname,'../app/output.js'),'utf8'),ctx)
+  const muxMp4=vm.runInContext('Output.muxMp4',ctx)
+  const chunks=Array.from({length:90},(_,i)=>({data:Uint8Array.from([0,0,0,2,i%30===0?0x65:0x41,i]),isKey:i%30===0}))
+  const avcC=Uint8Array.from([1,0x4d,0,0x2a,0xff,0xe1,0,4,0x67,0x4d,0,0x2a,1,0,2,0x68,0xee])
+  const blob=muxMp4(chunks,avcC,720,960,30)
+  assert.equal(blob.type,'video/mp4')
+  const bytes=new Uint8Array(await blob.arrayBuffer())
+  const text=Buffer.from(bytes).toString('latin1')
+  assert.equal(text.slice(4,8),'ftyp')
+  assert.ok(text.includes('moov')&&text.includes('avc1')&&text.includes('avcC')&&text.includes('mdat'))
+  const mvhdIdx=text.indexOf('mvhd')
+  const dv=new DataView(bytes.buffer)
+  assert.equal(dv.getUint32(mvhdIdx+16),30000)
+  assert.equal(dv.getUint32(mvhdIdx+20),90000)
+})
+
+test('parseAperture, log-stop mapping, HUD patching and APEX fallback handle camera edge cases',()=>{
+  assert.equal(PhotoMeta.parseAperture('FUJINON 23mm f/2'),2)
+  assert.equal(PhotoMeta.parseAperture('SUMMILUX 28mm f/1.7'),1.7)
+  assert.equal(PhotoMeta.parseAperture('35mm F2.8 1/500s ISO 400'),2.8)
+  assert.equal(PhotoMeta.parseAperture('Noctilux 50mm f/0.95'),0.95)
+  assert.equal(PhotoMeta.parseAperture('Planar 50mm 1:1.4'),1.4)
+  assert.equal(PhotoMeta.parseAperture('RF50 f1.8'),1.8)
+  assert.equal(PhotoMeta.parseAperture('f/1.4-2.8'),1.4)
+  assert.equal(PhotoMeta.parseAperture('RF50 · 35 mm · 1/500 s · ISO 800'),null)
+  assert.equal(PhotoMeta.parseAperture('NIKKOR Z DX 16-50mm'),null)
+  assert.equal(PhotoMeta.parseAperture('f/0.2 f/99'),null)
+
+  let prev=-Infinity
+  for(const stop of [0.95,1.0,1.2,1.4,1.7,1.8,2,2.5,2.8,4,5.6,8,11,16,22]){
+    const pos=PhotoMeta.stopPos(stop)
+    assert.ok(pos>prev,`non-monotonic stop ${stop}`)
+    prev=pos
+    assert.ok(Math.abs(PhotoMeta.stopToAperture(pos)-stop)<=0.05,`round trip ${stop}`)
+  }
+  assert.deepEqual(PhotoMeta.hudFromText('35mm f/2.8 1/500s ISO 400'),['1/500','F2.8','ISO 400'])
+  assert.deepEqual(PhotoMeta.patchHudAperture(['1/500','F2','ISO 800'],1.4),['1/500','F1.4','ISO 800'])
+
+  // APEX ApertureValue (0x9202 = 3.0 -> f/2.8) and ShutterSpeedValue (0x9201 = 8.0 -> 1/256s)
+  const buf=new ArrayBuffer(128),d=new DataView(buf)
+  d.setUint32(0,0xffd8ffe1);d.setUint16(4,124);d.setUint32(6,0x45786966)
+  const base=12,w=(p,x)=>d.setUint16(base+p,x,true),l=(p,x)=>d.setUint32(base+p,x,true),sl=(p,x)=>d.setInt32(base+p,x,true)
+  w(0,0x4949);w(2,42);l(4,8)
+  w(8,1);w(10,0x8769);w(12,4);l(14,1);l(18,26)
+  w(26,2)
+  w(28,0x9202);w(30,5);l(32,1);l(36,64)
+  w(40,0x9201);w(42,10);l(44,1);l(48,72)
+  l(64,30);l(68,10)
+  sl(72,80);sl(76,10)
+  const apex=PhotoMeta.read(buf)
+  assert.ok(Math.abs(apex.aperture-Math.SQRT2*2)<1e-4)
+  assert.ok(Math.abs(apex.shutter-1/256)<1e-6)
+  assert.deepEqual(apex.hud,['1/256','F2.8'])
+})
+
+test('aperture priority resolves custom > manual > EXIF > lens/model and renders live ruler + focusAt',()=>{
+  const root=resolve(__dirname,'..')
+  const ops=[]
+  const makeG=()=>{
+    const g={
+      imageSmoothingQuality:'high',fillStyle:'',strokeStyle:'',lineWidth:1,font:'',textAlign:'',textBaseline:'',globalAlpha:1,globalCompositeOperation:'source-over',shadowBlur:0,shadowOffsetY:0,shadowColor:'',
+      save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},bezierCurveTo(){},arc(){},roundRect(){},clip(){},fill(){},stroke(){},clearRect(){},
+      fillRect(){},strokeRect(){},setLineDash(){},drawImage(){},fillText(t,x,y,m){ops.push(String(t))},measureText(t){return{width:String(t).length*6}},
+      createLinearGradient(){return{addColorStop(){}}},createRadialGradient(){return{addColorStop(){}}},createPattern(){return{}},
+      putImageData(){},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},
+      getImageData(x,y,w,h){return{data:new Uint8ClampedArray(w*h*4).fill(180)}}
+    }
+    return g
+  }
+  const mockDoc={createElement(){const g=makeG();return{width:100,height:100,getContext(){return g}}}}
+  const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
+  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js','app/motion.js','app/film.js']){
+    vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
+  }
+  const target={width:720,height:900,getContext(){return makeG()}}
+  const res=vm.runInContext(`(()=>{
+    const q3=FrameModels.find('q3')
+    const xe1=FrameModels.find('xe1')
+    const img={width:2000,height:1500,src:'a.jpg'}
+    const s=Session.newState({
+      lcd:{image:img,info:'',meta:{...PhotoMeta.empty(),aperture:1.8,hud:['1/500','F1.8','ISO 400']}},
+      main:{image:img,info:'',meta:{...PhotoMeta.empty(),aperture:5.6,hud:['1/125','F5.6','ISO 100']}}
+    },q3)
+    const pExif=Paper.resolveAperture(s,null)
+    const sBody={...s,wmSource:'body'}
+    const pBodyLens=Paper.resolveAperture(sBody,null)
+    const pManual=Paper.resolveAperture({...s,wmMeta:'35mm f/4 1/250s'},null)
+    const pNoExif={...s,exif:false,wmMeta:'35mm f/4'}
+    const pIgnoredManual=Paper.resolveAperture(pNoExif,null)
+    const pCustom=Paper.resolveAperture({...s,wmMeta:'f/4'},{aperture:0.95})
+    const pModelDefault=Paper.resolveAperture(Session.newState({main:{image:img,info:'',meta:PhotoMeta.empty()},lcd:{image:img,info:'',meta:PhotoMeta.empty()}},xe1),null)
+
+    const m={...Motion.setup('dream'),shot:'finder',aperture:1.4,light:80}
+    const draw=Film.create(globalThis.__target,s,m)
+    draw(0.5)
+    const inside=draw.focusAt(360,450,0.5)
+    const outside=draw.focusAt(5,5,0.5)
+    return {pExif,pBodyLens,pManual,pIgnoredManual,pCustom,pModelDefault,inside,outside}
+  })()`,Object.assign(ctx,{__target:target}))
+
+  assert.equal(res.pExif.value,1.8)
+  assert.equal(res.pExif.source,'exif')
+  assert.equal(res.pBodyLens.value,1.7)
+  assert.equal(res.pBodyLens.source,'lens')
+  assert.equal(res.pManual.value,4)
+  assert.equal(res.pManual.source,'manual')
+  assert.equal(res.pIgnoredManual.value,1.8)
+  assert.equal(res.pCustom.value,0.95)
+  assert.equal(res.pCustom.source,'custom')
+  assert.equal(res.pModelDefault.value,2.8)
+  assert.equal(res.pModelDefault.source,'model')
+  assert.ok(res.inside&&Math.abs(res.inside.x-0.5)<0.05&&Math.abs(res.inside.y-0.5)<0.05)
+  assert.equal(res.outside,null)
+  assert.ok(ops.includes('F1.4'))
+  assert.ok(ops.includes('1.4')&&ops.includes('2')&&ops.includes('2.8'))
+})
+
+test('live video media geometry, non-cached wash/palette, presets, windowRadius and REC HUD',()=>{
+  const root=resolve(__dirname,'..')
+  const texts=[],radii=[]
+  const makeG=()=>{
+    const g={
+      imageSmoothingQuality:'high',fillStyle:'',strokeStyle:'',lineWidth:1,font:'',textAlign:'',textBaseline:'',globalAlpha:1,globalCompositeOperation:'source-over',shadowBlur:0,shadowOffsetY:0,shadowColor:'',
+      save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},bezierCurveTo(){},arc(){},
+      roundRect(x,y,w,h,r){radii.push(r)},clip(){},fill(){},stroke(){},clearRect(){},
+      fillRect(){},strokeRect(){},setLineDash(){},drawImage(){},fillText(t){texts.push(String(t))},measureText(t){return{width:String(t).length*6}},
+      createLinearGradient(){return{addColorStop(){}}},createRadialGradient(){return{addColorStop(){}}},createPattern(){return{}},
+      putImageData(){},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},
+      getImageData(x,y,w,h){const a=new Uint8ClampedArray(w*h*4);for(let i=0;i<a.length;i+=4){a[i]=(i*13)%256;a[i+1]=(i*41)%256;a[i+2]=(i*73)%256;a[i+3]=255}return{data:a}}
+    }
+    return g
+  }
+  const mockDoc={createElement(){const g=makeG();return{width:100,height:100,getContext(){return g}}}}
+  const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
+  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js']){
+    vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
+  }
+  const vidEl={width:0,height:0,videoWidth:1920,videoHeight:1080,readyState:2,currentTime:3.4}
+  const target={width:900,height:1200,getContext(){return makeG()}}
+  const res=vm.runInContext(`(()=>{
+    const vid={kind:'video',video:globalThis.__vid,image:globalThis.__vid,width:1920,height:1080,duration:8,trimStart:0,trimEnd:8,info:'1920×1080',meta:PhotoMeta.empty()}
+    const a5=FrameModels.find('action5')
+    a5.image={width:a5.width,height:a5.height}
+    const s=Session.newState({main:vid,lcd:vid},a5)
+    s.pair=false
+    Session.applyPreset(s,'live-split')
+    const splitOk=s.ratio===.75&&!s.border&&!s.soft&&s.watermark==='none'&&!s.hud&&s.backdrop==='lcd'
+    s.hud=true
+    Paper.draw(globalThis.__target,s)
+    const w1=Paper.wash(globalThis.__vid,.8),w2=Paper.wash(globalThis.__vid,.8)
+    const pal1=Paper.palette(globalThis.__vid,globalThis.__vid)
+    const pPocket=Framing.place({model:FrameModels.find('pocket4p'),layout:'stack',rotate:'auto',body:{x:0,y:0,z:.81},split:.5},900,1200)
+    const crop=Framing.crop(globalThis.__vid,{x:0,y:0,w:900,h:600},{x:0,y:0,z:1},'cover')
+    Session.applyPreset(s,'live-matte')
+    const matteOk=s.backdrop==='solid'&&s.grain&&!s.border&&s.watermark==='none'
+    return {splitOk,matteOk,sameWashSurf:w1===w2,palLen:pal1.length,pocketTurn:pPocket.turn,crop}
+  })()`,Object.assign(ctx,{__vid:vidEl,__target:target}))
+  assert.ok(res.splitOk&&res.matteOk)
+  assert.ok(res.sameWashSurf)
+  assert.equal(res.palLen,5)
+  assert.equal(res.pocketTurn,false)
+  assert.equal(res.crop[2],1620)
+  assert.equal(res.crop[3],1080)
+  assert.ok(texts.includes('REC'))
+  assert.ok(texts.some(t=>t.includes('00:03.4')))
+  assert.ok(radii.some(r=>r>12))
+})
+
+test('Film.create dynamically refreshes texture and plate as live video time advances',()=>{
+  const root=resolve(__dirname,'..')
+  let drawCalls=0
+  const makeG=()=>{
+    return {
+      imageSmoothingQuality:'high',fillStyle:'',strokeStyle:'',lineWidth:1,font:'',textAlign:'',textBaseline:'',globalAlpha:1,globalCompositeOperation:'source-over',shadowBlur:0,shadowOffsetY:0,shadowColor:'',
+      save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},bezierCurveTo(){},arc(){},
+      roundRect(){},clip(){},fill(){},stroke(){},clearRect(){},
+      fillRect(){},strokeRect(){},setLineDash(){},drawImage(src){if(src===vidEl)drawCalls++},fillText(){},measureText(t){return{width:String(t).length*6}},
+      createLinearGradient(){return{addColorStop(){}}},createRadialGradient(){return{addColorStop(){}}},createPattern(){return{}},
+      putImageData(){},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},
+      getImageData(x,y,w,h){return{data:new Uint8ClampedArray(w*h*4).fill(128)}}
+    }
+  }
+  const vidEl={width:0,height:0,videoWidth:1920,videoHeight:1080,readyState:2,currentTime:0}
+  const mockDoc={createElement(){const g=makeG();return{width:100,height:100,getContext(){return g}}}}
+  const ctx=vm.createContext({document:mockDoc,Math,Number,String,Array,Map,Set,WeakMap,Object,Uint8Array,Uint8ClampedArray})
+  for(const file of ['app/models.js','app/geometry.js','app/timeline.js','app/session.js','app/metadata.js','app/paint.js','app/motion.js','app/film.js']){
+    vm.runInContext(readFileSync(resolve(root,file),'utf8'),ctx)
+  }
+  const target={width:720,height:960,getContext(){return makeG()}}
+  const counts=vm.runInContext(`(()=>{
+    const vid={kind:'video',video:globalThis.__vid,image:globalThis.__vid,width:1920,height:1080,duration:4,trimStart:0,trimEnd:4,meta:PhotoMeta.empty()}
+    const q3=FrameModels.find('q3')
+    const s=Session.newState({main:vid,lcd:vid},q3)
+    s.pair=false
+    const out={}
+    for(const shot of ['reveal','loop','finder']){
+      const draw=Film.create(globalThis.__target,s,{...Motion.setup('dream'),shot})
+      const before=globalThis.__calls()
+      draw(0.25)
+      const sameTime=globalThis.__calls()-before
+      globalThis.__vid.currentTime+=0.5
+      draw(0.5)
+      const nextTime=globalThis.__calls()-before-sameTime
+      out[shot]={sameTime,nextTime}
+    }
+    return out
+  })()`,Object.assign(ctx,{__vid:vidEl,__target:target,__calls:()=>drawCalls}))
+  assert.equal(counts.reveal.sameTime,0)
+  assert.ok(counts.reveal.nextTime>0)
+  assert.equal(counts.finder.sameTime,0)
+  assert.ok(counts.finder.nextTime>0)
+  assert.equal(counts.loop.sameTime,0)
+  assert.ok(counts.loop.nextTime>0)
 })

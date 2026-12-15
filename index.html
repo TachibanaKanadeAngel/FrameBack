@@ -7,6 +7,7 @@
   <title>FrameBack · 双景照相馆</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' fill='%23202524' rx='9'/%3E%3Cpath d='M9 27V10H27M9 19H18' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Ccircle cx='24' cy='23' r='5' fill='%23ff6238'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="app/studio.css">
+  <link rel="stylesheet" href="app/director.css">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -36,15 +37,32 @@
   <main>
     <aside aria-label="创作设置">
       <section>
-        <div class="heading"><h2>选取照片</h2><button id="demo" class="text">恢复样片</button><button id="paris" class="text" title="载入埃菲尔铁塔的黎明与夜色">巴黎双景</button></div>
+        <div class="heading"><h2>选取素材</h2><button id="demo" class="text">恢复样片</button><button id="paris" class="text" title="载入埃菲尔铁塔的黎明与夜色">巴黎双景</button></div>
         <div class="inputs">
-          <button id="choose-lcd" class="slot"><img id="thumb-lcd" alt=""><span>屏中照 <svg><use href="#plus"/></svg></span></button>
-          <button id="exchange" class="icon" title="交换照片" aria-label="交换照片"><svg><use href="#swap"/></svg></button>
-          <button id="choose-main" class="slot"><img id="thumb-main" alt=""><span>主照片 <svg><use href="#plus"/></svg></span></button>
+          <button id="choose-lcd" class="slot"><img id="thumb-lcd" alt=""><span>屏中素材 <svg><use href="#plus"/></svg></span></button>
+          <button id="exchange" class="icon" title="交换素材" aria-label="交换素材"><svg><use href="#swap"/></svg></button>
+          <button id="choose-main" class="slot"><img id="thumb-main" alt=""><span>主画面 <svg><use href="#plus"/></svg></span></button>
         </div>
         <div id="moment-bar" class="moment" hidden><span id="moment-text"></span><button id="use-moment" class="text">填入题签</button></div>
-        <label class="row switch">两处使用同一张照片<input type="checkbox" id="same"></label>
-        <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" id="file">
+        <label class="row switch">两处使用同一素材<input type="checkbox" id="same"></label>
+        <div id="video-panel" class="video-panel" hidden>
+          <div class="video-meta"><span id="video-info"></span><button id="video-reset-trim" class="text">重设剪辑</button></div>
+          <label class="row">入点截取<input type="range" id="trim-start" min="0" max="100" step="0.1"><output id="trim-start-out"></output></label>
+          <label class="row">出点截取<input type="range" id="trim-end" min="0" max="100" step="0.1"><output id="trim-end-out"></output></label>
+          <label class="row" id="delay-row">屏主时差<input type="range" id="lcd-delay" min="-2" max="2" step="0.05" data-field="lcdDelay"><output id="lcd-delay-out"></output></label>
+          <p class="trim-note" id="trim-note">实况短片最长 15 秒，可拖动入点/出点移动片段窗口。</p>
+        </div>
+        <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/quicktime,video/webm,video/x-m4v" id="file">
+      </section>
+      <section>
+        <div class="heading"><h2>灵感预设</h2><span class="preset-hint">一键构图</span></div>
+        <div id="style-presets" class="style-presets" role="group" aria-label="风格预设">
+          <button data-preset="live-split">实况分屏</button>
+          <button data-preset="live-matte">哑光画框</button>
+          <button data-preset="live-float">全屏画中画</button>
+          <button data-preset="cinema-film">电影胶片</button>
+          <button data-preset="classic">经典双景</button>
+        </div>
       </section>
       <section>
         <div class="heading"><h2>画面编排</h2><select id="ratio" aria-label="作品比例" data-field="ratio">
@@ -81,6 +99,7 @@
           <button data-value="studio">暗房</button>
           <button data-value="film">胶片</button>
           <button data-value="overlay">浮印</button>
+          <button data-value="frost">毛玻璃</button>
           <button data-value="none">无</button>
         </div>
         <div id="print">
@@ -88,7 +107,7 @@
           <label class="row">参数来源<select data-field="wmSource"><option value="main">主照片（无则跟随机身）</option><option value="lcd">屏中照（无则跟随机身）</option><option value="body">跟随当前机身</option><option value="pair">双图对比</option></select></label>
           <input type="text" maxlength="36" id="wm-camera" data-field="wmCamera" aria-label="相机型号水印" placeholder="自动识别原相机型号（可手填）">
           <input type="text" maxlength="48" id="wm-meta" data-field="wmMeta" aria-label="曝光参数水印" placeholder="自动识别焦距/光圈/快门/ISO">
-          <label class="row switch">显示曝光参数<input type="checkbox" data-field="exif"></label>
+          <label class="row switch">显示拍摄参数（水印 / HUD / 动效读数）<input type="checkbox" data-field="exif"></label>
           <label class="row switch">显示拍摄时间 / 双时刻跨度<input type="checkbox" data-field="wmDate"></label>
           <label class="row switch">印出双图提取色卡<input type="checkbox" data-field="paletteStrip"></label>
           <div id="metadata" class="exif-card"></div>
@@ -101,7 +120,7 @@
         <div id="background">
           <label class="row">底图<select data-field="backdrop"><option value="lcd">屏中照</option><option value="main">主照片</option><option value="solid">纯色</option></select></label>
           <label class="row" id="tint">底色<input type="color" data-field="color"></label>
-          <div class="row">画面吸色<div id="swatches" class="swatches" role="group" aria-label="从照片提取的配色"></div></div>
+          <div class="row">画面吸色<div id="swatches" class="swatches" role="group" aria-label="从照片提取的配色"></div><button type="button" id="resample-swatches" class="text" title="从当前视频帧重新吸色" hidden>重采样</button></div>
           <label class="row" id="haze">虚化<input type="range" min="0" max="100" data-field="blur" data-unit="100"><output></output></label>
           <label class="row switch">底图颗粒<input type="checkbox" data-field="grain"></label>
           <label class="row switch">柔化接缝<input type="checkbox" data-field="soft"></label>
@@ -117,11 +136,35 @@
       <div class="bench">
         <div class="status">
           <span id="dimensions"></span><span id="current"></span><div class="spacer"></div>
+          <button id="animate" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 20 12 6 20Z"/></svg>动态取景</button>
           <button class="text" id="copy" title="复制构图配方链接，不含照片" aria-label="复制配方链接"><svg><use href="#link"/></svg><span>复制配方链接</span></button>
           <button id="enlarge" class="icon" aria-label="放大预览" title="放大预览"><svg><use href="#full"/></svg></button>
         </div>
         <div id="mat"><canvas id="printout" width="800" height="1000" aria-label="双景作品，拖动照片调整位置"></canvas></div>
-        <span class="tip">拖动调整位置 · 滚轮或双指缩放 · 双击复位</span>
+        <span class="tip" id="bench-tip">拖动调整位置 · 滚轮或双指缩放 · 双击复位 · 支持拖入视频</span>
+        <div id="video-dock" class="video-dock" hidden>
+          <div id="shutter-dock" class="shutter-dock" hidden>
+            <div class="shutter-row">
+              <button type="button" id="shutter-toggle" class="shutter-toggle" aria-pressed="false">留住这一秒</button>
+              <div id="shutter-modes" class="choices" role="group" aria-label="定格侧" hidden>
+                <button type="button" data-shutter-mode="lcd">屏内停</button>
+                <button type="button" data-shutter-mode="main">屏外停</button>
+                <button type="button" data-shutter-mode="sync">同步</button>
+              </div>
+              <button type="button" id="shutter-fire" class="shutter-fire" hidden>按下快门</button>
+              <button type="button" id="shutter-cover" class="text" hidden>存这一帧</button>
+            </div>
+            <p id="shutter-hint" class="shutter-hint" role="status"></p>
+          </div>
+          <div id="video-bar" class="video-bar">
+            <button id="video-play" class="icon" aria-label="播放或暂停" title="播放 / 暂停 (空格)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5 19 12 7 19Z"/></svg></button>
+            <div class="scrub-wrap">
+              <input type="range" id="video-scrub" min="0" max="1000" value="0" aria-label="视频进度条">
+              <button type="button" id="shutter-marker" class="shutter-marker" aria-label="快门标记，拖动调整位置，点击跳到快门" hidden></button>
+            </div>
+            <span id="video-clock">00:00 / 00:00</span>
+          </div>
+        </div>
       </div>
       <div class="rack">
         <div class="heading">
@@ -159,13 +202,70 @@
     <button class="close icon" aria-label="关闭预览">×</button>
     <canvas id="large"></canvas>
   </dialog>
+  <dialog id="director" aria-labelledby="director-title">
+    <div class="heading">
+      <h2 id="director-title">动态取景</h2><span id="film-name"></span>
+      <button class="close icon" aria-label="放弃更改并关闭">×</button>
+    </div>
+    <div class="monitor">
+      <div class="film-stage"><canvas id="motion-screen" aria-label="短片预览"></canvas></div>
+      <div class="transport">
+        <button id="play" aria-label="播放"></button>
+        <input id="seek" aria-label="播放进度" type="range" min="0" max="1000" value="0">
+        <span id="clock"></span>
+        <button id="repeat" aria-pressed="true" title="重复预览">循环</button>
+      </div>
+    </div>
+    <div class="film-settings">
+      <div class="choices" id="shots" role="group" aria-label="镜头"></div>
+      <p id="shot-tip"></p>
+      <div class="row">
+        <label>时长 <select id="duration"></select></label>
+        <label id="scope-row">摇晃 <select id="scope"><option value="both">机身和照片</option><option value="screen">仅照片</option><option value="body">仅机身</option></select></label>
+      </div>
+      <div class="heading"><h2>动效风格</h2><button id="motion-reset" class="text">恢复预设</button></div>
+      <div class="choices" id="presets" role="group" aria-label="动效风格"></div>
+      <div id="motion-sliders"></div>
+      <label class="row">动态对焦框<input id="af" type="checkbox"></label>
+      <div id="aperture-box" class="aperture-box">
+        <div class="row aperture-head">
+          <span class="aperture-title">取景光圈<small id="aperture-source"></small></span>
+          <div class="aperture-readout">
+            <canvas id="aperture-iris" width="36" height="36" aria-hidden="true"></canvas>
+            <strong id="aperture-value"></strong>
+            <button id="aperture-auto" class="text" type="button">自动</button>
+          </div>
+        </div>
+        <canvas id="aperture-dial" class="aperture-dial" tabindex="0" role="slider" aria-label="光圈刻度拨盘" aria-valuemin="0.95" aria-valuemax="22"></canvas>
+        <div id="aperture-stops" class="choices aperture-stops" role="group" aria-label="快捷光圈档位"></div>
+        <label class="row">光圈景深联动<input id="optics" type="checkbox"></label>
+        <p id="focus-hint" class="focus-hint">提示：点击左侧预览画面可移动对焦点与清晰平面</p>
+      </div>
+      <label class="row">飞鸟入镜<input id="birds" type="checkbox"></label>
+      <label id="frost-row" class="row">开场毛玻璃<input id="frost" type="checkbox"></label>
+      <details>
+        <summary>前景视差</summary>
+        <p>用去掉主体的照片做屏中照。导入同画幅的透明主体图，或多选按文件名编号的动画序列，最多 120 帧。</p>
+        <input id="layer-file" type="file" accept="image/png,image/webp" multiple hidden>
+        <div class="row"><button id="add-layer">＋ 导入 PNG / WebP</button><button class="text" id="remove-layer">移除前景</button></div>
+        <label id="cycles-row" class="row" hidden>片内循环<input id="cycles" type="range" min="1" max="15"><output id="cycle-count"></output></label>
+        <p id="layer-hint" role="status"></p>
+      </details>
+    </div>
+    <div class="film-actions">
+      <button id="motion-apply">应用动效</button>
+      <button id="motion-export" class="primary"><svg><use href="#arrow"/></svg>导出短片</button>
+    </div>
+  </dialog>
   <dialog id="save" aria-labelledby="save-title">
     <div class="heading"><h2 id="save-title">导出作品</h2><button class="close icon" aria-label="关闭导出">×</button></div>
     <div class="choices" data-for="format" role="group" aria-label="导出类型">
-      <button data-value="jpeg">JPEG</button><button data-value="png">PNG</button><button data-value="video">3 秒快门</button>
+      <button data-value="jpeg">JPEG</button><button data-value="png">PNG</button><button data-value="video" id="save-video-btn">3 秒快门</button>
+      <button data-value="motion">动态短片</button>
     </div>
-    <label class="row">导出尺寸<select id="width"><option value="1080"></option><option value="2048" selected></option><option value="3200"></option></select></label>
-    <p id="save-hint"></p>
+    <label class="row">导出尺寸<select id="width" data-kind="photo"><option value="1080"></option><option value="2048" selected></option><option value="3200"></option></select></label>
+    <button id="motion-edit" class="text" hidden>调整动效</button>
+    <p id="save-hint" role="status"></p>
     <details id="credits" hidden>
       <summary>素材署名</summary>
       <div id="sources"></div>
@@ -182,9 +282,14 @@
   <noscript>请开启 JavaScript 使用 FrameBack。</noscript>
   <script src="app/models.js"></script>
   <script src="app/geometry.js"></script>
+  <script src="app/timeline.js"></script>
   <script src="app/session.js"></script>
   <script src="app/metadata.js"></script>
   <script src="app/paint.js"></script>
+  <script src="app/motion.js"></script>
+  <script src="app/recipe.js"></script>
+  <script src="app/film.js"></script>
+  <script src="app/director.js"></script>
   <script src="app/rack.js"></script>
   <script src="app/output.js"></script>
   <script src="app/editor.js"></script>
